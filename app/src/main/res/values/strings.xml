@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Call Records</string>
+    <string name="default_person_name">Person Name</string>
+    <string name="default_call_length">4m 32s</string>
+    <string name="default_call_date">1 Jan 1970</string>
+    <string name="default_select_count">12</string>
+</resources>
