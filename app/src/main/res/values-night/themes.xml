@@ -1,15 +1,29 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Base application theme. -->
     <style name="Theme.CallRecords" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <!-- Primary brand color. -->
-        <item name="colorPrimaryVariant">@color/purple_700</item>
-        <item name="colorOnPrimary">@color/black</item>
+        <item name="colorPrimary">#6bbe62</item>
+        <item name="colorPrimaryVariant">#2daa9a</item>
+        <item name="colorPrimaryDark">#2daa9a</item>
+        <item name="colorOnPrimary">#FAFAFA</item>
+
         <!-- Secondary brand color. -->
-        <item name="colorSecondary">@color/teal_200</item>
-        <item name="colorSecondaryVariant">@color/teal_200</item>
-        <item name="colorOnSecondary">@color/black</item>
+<!--        <item name="colorSecondary">#f05660</item>-->
+<!--        <item name="colorSecondaryVariant">#dd5b54</item>-->
+        <item name="colorSecondary">#6bbe62</item>
+        <item name="colorSecondaryVariant">#2daa9a</item>
+        <item name="colorOnSecondary">#FAFAFA</item>
+
         <!-- Status bar color. -->
-        <item name="android:statusBarColor" tools:targetApi="l">?attr/colorPrimaryVariant</item>
-        <!-- Customize your theme here. -->
+        <item name="android:statusBarColor">?android:attr/colorBackground</item>
+
+        <!-- other colors -->
+        <item name="android:colorBackground">#010101</item>
+        <item name="colorOnBackground">#FAFAFA</item>
+        <item name="colorSurface">#121212</item>
+        <item name="colorOnSurface">#FAFAFA</item>
+
+        <item name="colorError">@android:color/holo_red_light</item>
+        <item name="colorOnError">@android:color/white</item>
     </style>
 </resources>

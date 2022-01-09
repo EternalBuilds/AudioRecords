@@ -2,6 +2,19 @@
     <string name="app_name">Call Records</string>
     <string name="default_person_name">Person Name</string>
     <string name="default_call_length">4m 32s</string>
-    <string name="default_call_date">1 Jan 1970</string>
     <string name="default_select_count">12</string>
+    <string name="default_call_date_time">1 Jan 1970 2:42 PM</string>
+    <string name="delete_selected_recordings">Delete selected recordings</string>
+    <string name="deleting_your_recordings">Deleting your recordings ..</string>
+    <string name="default_delete_numbers">12 / 45</string>
+    <string name="default_delete_percentage">38 %</string>
+    <string name="share">Share</string>
+    <string name="name">Name</string>
+    <string name="date_time">Date/Time</string>
+    <string name="duration">Duration</string>
+    <string name="z_a">Z-A</string>
+    <string name="size">Size</string>
+    <string name="scroll_to_top">Scroll to top</string>
+    <string name="no_recordings_found">No Recordings found :(</string>
+    <string name="scroll_to_bottom">Scroll to bottom</string>
 </resources>

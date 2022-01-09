@@ -1,29 +1,31 @@
 package com.puteffort.callrecords.viewmodel;
 
-import static com.puteffort.callrecords.utils.Utils.getDuration;
-
 import android.app.Application;
 import android.os.AsyncTask;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.puteffort.callrecords.adapter.CallRecordAdapter;
 import com.puteffort.callrecords.model.CallRecord;
+import com.puteffort.callrecords.utils.Utils;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-public class MainActivityViewModel extends AndroidViewModel {
+public class MainActivityViewModel extends AndroidViewModel implements CallRecordAdapter.ViewModelInterface {
     private List<CallRecord> originalRecords, queriedRecords;
     private final MutableLiveData<List<CallRecord>> queriedRecordsLiveData;
     private final Handler handler;
@@ -31,66 +33,161 @@ public class MainActivityViewModel extends AndroidViewModel {
     private final Set<String> selectedCallRecords;
     private final MutableLiveData<Integer> selectedCallRecordsCount;
 
-    private static final String[] CALL_FOLDER = {"Call"};
-    private static final String ACCESS_STORAGE_TAG = "Access Storage";
-    private static final String FILE_NAME = "File Name";
+    private final Map<String, String> pathToDurationMap;
+    private final Map<String, String> pathToDateMap;
+    private final Map<String, String> pathToTimeMap;
+
+    private final MutableLiveData<Boolean> isDataLoading;
+
+    private final String[] CALL_FOLDERS = {"Call"};
+    private final int LENGTH_TO_CHOP = "Call Recording ".length();
+
+    public static final int NAME_SORT = 1;
+    public static final int DATE_TIME_SORT = 2;
+    public static final int SIZE_SORT = 3;
+
+    private final MutableLiveData<Integer> currentSort;
+    private final MutableLiveData<Boolean> isAscendingLiveData;
+    private boolean isAscending;
+
+    private String previousSearch = "";
 
     public MainActivityViewModel(@NonNull Application application) {
         super(application);
         queriedRecordsLiveData = new MutableLiveData<>();
         selectedCallRecords = new HashSet<>();
-        selectedCallRecordsCount = new MutableLiveData<>();
+        selectedCallRecordsCount = new MutableLiveData<>(0);
+
+        isDataLoading = new MutableLiveData<>(true);
+        pathToDurationMap = new HashMap<>();
+        pathToDateMap = new HashMap<>();
+        pathToTimeMap = new HashMap<>();
+
+        currentSort = new MutableLiveData<>(DATE_TIME_SORT);
+        isAscending = false;
+        isAscendingLiveData = new MutableLiveData<>(false);
 
         handler = new Handler(Looper.getMainLooper());
         fetchCallRecords();
     }
 
-    private void fetchCallRecords() {
+    public void fetchCallRecords() {
         AsyncTask.execute(() -> {
             try {
+                handler.post(() -> isDataLoading.setValue(true));
                 List<CallRecord> newOriginalRecords = new ArrayList<>();
                 List<CallRecord> newQueriedRecords = new ArrayList<>();
 
-                File storage = Environment.getExternalStorageDirectory();
-                Log.d(FILE_NAME, "Storage = " + storage.getAbsolutePath());
+                File[] storages = ContextCompat.getExternalFilesDirs(getApplication(),null);
+                for (int i = 0; i < storages.length; i++) {
+                    File file = storages[i];
+                    int count = 0;
+                    while (file != null && count < 4) {
+                        file = file.getParentFile();
+                        count++;
+                    }
+                    storages[i] = file;
+                }
 
-                for (String folderName: CALL_FOLDER) {
-                    File folder = new File(storage.getAbsolutePath() + "/" + folderName);
-                    if (folder.exists()) {
-                        Log.d(FILE_NAME, "Folder " + folder.getAbsolutePath() + " exists.");
-                        File[] files = folder.listFiles();
-                        Log.d(FILE_NAME, (files == null) ? "Files NULL" : "Files = " + files.length);
-                        if (files == null) continue;
-                        int i = 0;
-                        for (File file: files) {
-                            if (file.isFile()) {
-                                Log.d(FILE_NAME, ++i + " " + file.getName());
-                                String fileName = file.getName().substring("Call recording ".length());
-                                String[] chunks = fileName.split("_");
-                                if (chunks.length < 2) continue;
-                                try {
-                                    CallRecord callRecord = new CallRecord(chunks[0], chunks[1],
-                                            getDuration(file), file.getAbsolutePath());
-                                    newOriginalRecords.add(callRecord);
-                                    newQueriedRecords.add(callRecord.getCopy());
-                                } catch (Exception ignore) {}
-                                if (i == 10) break; // TODO()
-                            }
+                List<File> files = new ArrayList<>();
+                for (File storage: storages) {
+                    if (storage == null) continue;
+                    for (String folderName : CALL_FOLDERS) {
+                        File folder = new File(storage.getAbsolutePath() + "/" + folderName);
+                        if (folder.exists()) {
+                            File[] tmpFiles = folder.listFiles();
+                            if (tmpFiles == null) continue;
+                            files.addAll(Arrays.asList(tmpFiles));
                         }
+                    }
+                }
+                for (File file: files) {
+                    if (file.isFile()) {
+                        CallRecord callRecord = new CallRecord(file.getName().substring(LENGTH_TO_CHOP),
+                                file.getAbsolutePath(), file.length());
+                        newOriginalRecords.add(callRecord);
+                        newQueriedRecords.add(callRecord.getCopy());
                     }
                 }
 
                 originalRecords = newOriginalRecords;
                 queriedRecords = newQueriedRecords;
-                handler.post(() -> queriedRecordsLiveData.setValue(queriedRecords));
+                sort(currentSort.getValue() == null ? DATE_TIME_SORT : currentSort.getValue());
             } catch (Exception exception) {
-                Log.e(ACCESS_STORAGE_TAG, "Something went wrong while accessing records: "
-                        + exception.getMessage() + "\n" + Arrays.toString(exception.getStackTrace()));
+                handler.post(() -> isDataLoading.setValue(false));
             }
         });
     }
 
+    public synchronized void sort(int sort) {
+        AsyncTask.execute(() -> {
+            handler.post(() -> isDataLoading.setValue(true));
+            queriedRecords.sort((r1, r2) -> {
+                switch (sort) {
+                    case NAME_SORT:
+                        return r1.getName().compareToIgnoreCase(r2.getName());
+                    case DATE_TIME_SORT: {
+                        if (r1.getDate().equals(r2.getDate()))
+                            return r1.getTime().compareTo(r2.getTime());
+                        return r1.getDate().compareTo(r2.getDate());
+                    }
+                    case SIZE_SORT:
+                        return (int) (r1.getSize() - r2.getSize());
+                    default:
+                        return 0;
+                }
+            });
+
+            if (!isAscending) // need to reverse
+                Collections.reverse(queriedRecords);
+            handler.post(() -> {
+                isDataLoading.setValue(false);
+                queriedRecordsLiveData.setValue(queriedRecords);
+                currentSort.setValue(sort);
+            });
+        });
+    }
+
+    public synchronized void changeOrder() {
+        AsyncTask.execute(() -> {
+            handler.post(() -> isDataLoading.setValue(true));
+            Collections.reverse(queriedRecords);
+            handler.post(() -> {
+                isDataLoading.setValue(false);
+                queriedRecordsLiveData.setValue(queriedRecords);
+                isAscending = !isAscending;
+                isAscendingLiveData.setValue(isAscending);
+            });
+        });
+    }
+
+    public synchronized void deleteFiles(Set<String> deletedFiles) {
+        isDataLoading.setValue(true);
+        AsyncTask.execute(() -> {
+            List<CallRecord> newCallRecords = new ArrayList<>();
+            List<CallRecord> newOriginalCallRecords = new ArrayList<>();
+            for (CallRecord callRecord: queriedRecords) {
+                if (!deletedFiles.contains(callRecord.getPath()))
+                    newCallRecords.add(callRecord);
+            }
+            for (CallRecord callRecord: originalRecords) {
+                if (!deletedFiles.contains(callRecord.getPath()))
+                    newOriginalCallRecords.add(callRecord);
+            }
+            selectedCallRecords.removeAll(deletedFiles);
+            originalRecords = newOriginalCallRecords;
+            queriedRecords = newCallRecords;
+            handler.post(() -> {
+                isDataLoading.setValue(false);
+                queriedRecordsLiveData.setValue(queriedRecords);
+                selectedCallRecordsCount.setValue(selectedCallRecords.size());
+            });
+        });
+    }
+
     public synchronized void onQueryTextChange(String newText) {
+        if (newText.equals(previousSearch)) return;
+        isDataLoading.setValue(true);
         AsyncTask.execute(() -> {
             List<CallRecord> newRecords = new ArrayList<>();
             for (CallRecord callRecord: originalRecords) {
@@ -98,60 +195,70 @@ public class MainActivityViewModel extends AndroidViewModel {
                     newRecords.add(callRecord.getCopy());
             }
             queriedRecords = newRecords;
-            handler.post(() -> queriedRecordsLiveData.setValue(queriedRecords));
+            previousSearch = newText;
+            sort(currentSort.getValue() == null ? DATE_TIME_SORT : currentSort.getValue());
         });
     }
 
-    public void longSelectCard(String path, boolean add) {
+    public void selectCard(String path, boolean add) {
         if (add) selectedCallRecords.add(path);
         else selectedCallRecords.remove(path);
         selectedCallRecordsCount.setValue(selectedCallRecords.size());
     }
 
-    public synchronized void selectAll() {
-        AsyncTask.execute(() -> {
-            List<CallRecord> newRecords = new ArrayList<>();
-            for (CallRecord callRecord: queriedRecords) {
-                if (callRecord.isChecked())
-                    newRecords.add(callRecord);
-                else {
-                    CallRecord newCallRecord = callRecord.getCopy();
-                    newCallRecord.setChecked(true);
-                    newRecords.add(newCallRecord);
-                }
-                selectedCallRecords.add(callRecord.getPath());
-            }
-            queriedRecords = newRecords;
-            handler.post(() -> {
-                queriedRecordsLiveData.setValue(queriedRecords);
-                selectedCallRecordsCount.setValue(selectedCallRecords.size());
-            });
-        });
+    @Override
+    public String getFileDuration(String path) {
+        if (!pathToDurationMap.containsKey(path)) {
+            pathToDurationMap.put(path, Utils.getFormattedDuration(new File(path)));
+        }
+        return pathToDurationMap.get(path);
     }
 
-    public synchronized void deselectAll() {
-        AsyncTask.execute(() -> {
-            List<CallRecord> newRecords = new ArrayList<>();
-            for (CallRecord callRecord: queriedRecords) {
-                if (!callRecord.isChecked())
-                    newRecords.add(callRecord);
-                else {
-                    CallRecord newCallRecord = callRecord.getCopy();
-                    newCallRecord.setChecked(false);
-                    newRecords.add(newCallRecord);
-                }
-            }
-            queriedRecords = newRecords;
-            selectedCallRecords.clear();
-            handler.post(() -> {
-                queriedRecordsLiveData.setValue(queriedRecords);
-                selectedCallRecordsCount.setValue(selectedCallRecords.size());
-            });
-        });
+    @Override
+    public String getFileDate(String date) {
+        if (!pathToDateMap.containsKey(date)) {
+            pathToDateMap.put(date, Utils.getFormattedDate(date));
+        }
+        return pathToDateMap.get(date);
     }
 
-    public boolean isSelected(String path) {
+    @Override
+    public String getFileTime(String time) {
+        if (!pathToTimeMap.containsKey(time)) {
+            pathToTimeMap.put(time, Utils.getFormattedTime(time));
+        }
+        return pathToTimeMap.get(time);
+    }
+
+    @Override
+    public boolean isChecked(String path) {
         return selectedCallRecords.contains(path);
+    }
+
+    public synchronized void wholeSelection(boolean selectAll) {
+        AsyncTask.execute(() -> {
+            List<CallRecord> newRecords = new ArrayList<>();
+            for (CallRecord callRecord: queriedRecords) {
+                newRecords.add(callRecord.getCopy(selectAll));
+                if (selectAll)
+                    selectedCallRecords.add(callRecord.getPath());
+            }
+            queriedRecords = newRecords;
+            if (!selectAll)
+                selectedCallRecords.clear();
+            handler.post(() -> {
+                queriedRecordsLiveData.setValue(queriedRecords);
+                selectedCallRecordsCount.setValue(selectedCallRecords.size());
+            });
+        });
+    }
+
+    public LiveData<Integer> getCurrentSort() {
+        return currentSort;
+    }
+
+    public LiveData<Boolean> isAscendingOrder() {
+        return isAscendingLiveData;
     }
 
     public Set<String> getSelectedCallRecords() {
@@ -168,5 +275,9 @@ public class MainActivityViewModel extends AndroidViewModel {
 
     public LiveData<List<CallRecord>> getQueriedRecordsLiveData() {
         return queriedRecordsLiveData;
+    }
+
+    public LiveData<Boolean> isDataLoading() {
+        return isDataLoading;
     }
 }

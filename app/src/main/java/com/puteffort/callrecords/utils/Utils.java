@@ -1,37 +1,69 @@
 package com.puteffort.callrecords.utils;
 
+import android.content.Context;
 import android.media.MediaMetadataRetriever;
-import android.util.Log;
+import android.util.DisplayMetrics;
 
 import java.io.File;
+import java.util.concurrent.TimeUnit;
 
 public class Utils {
     private static final String[] months = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                     "July", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    private static final MediaMetadataRetriever mediaMetadataRetriever = new MediaMetadataRetriever();
 
-    public static String getFormattedDuration(int[] duration) {
-        StringBuilder stringBuilder = new StringBuilder();
-        if (duration[0] > 0)
-            stringBuilder.append(duration[0]).append("h ");
-        stringBuilder.append(duration[1]).append("m ")
-                .append(duration[2]).append("s");
-        return stringBuilder.toString();
+    public static final String UNKNOWN = "Unknown";
+
+    public static String getFormattedDate(String date) {
+        try {
+            return Integer.parseInt(date.substring(4, 6)) + " "
+                    + months[Integer.parseInt(date.substring(2, 4)) - 1] + " "
+                    + Integer.parseInt(date.substring(0, 2));
+        } catch (Exception exception) {
+            return UNKNOWN;
+        }
     }
 
-    public static String getFormattedDate(int[] date) {
-        return date[0] + " " + months[date[1] - 1] + " " + date[2];
+    public static String getFormattedTime(String time) {
+        try {
+            int hour = Integer.parseInt(time.substring(0, 2));
+            int minutes = Integer.parseInt(time.substring(2, 4));
+            String dayTime = (hour >= 12) ? "PM" : "AM";
+            if (hour >= 12) hour -= 12;
+            if (hour == 0) hour = 12;
+            return ((hour < 10) ? "0"+hour : hour) + ":"
+                    + ((minutes < 10) ? "0"+minutes : minutes) + " "
+                    + dayTime;
+        } catch (Exception exception) {
+            return UNKNOWN;
+        }
     }
 
-    public static int[] getDuration(File file) {
-        MediaMetadataRetriever mediaMetadataRetriever = new MediaMetadataRetriever();
-        mediaMetadataRetriever.setDataSource(file.getAbsolutePath());
-        String durationStr = mediaMetadataRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-        Log.d("duration", durationStr);
-        long milliSeconds = Long.parseLong(durationStr);
+    public synchronized static String getFormattedDuration(File file) {
+        try {
+            mediaMetadataRetriever.setDataSource(file.getAbsolutePath());
+            String durationStr = mediaMetadataRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            long milliSeconds = Long.parseLong(durationStr);
 
-        int hours = (int) (milliSeconds / 3600000); // 1000 * 60 * 60 = 3600000
-        int minutes = (int) (milliSeconds % 3600000) / 60000; // 1000 * 60 = 60000
-        int seconds = (int) ((milliSeconds % 3600000) % 60000 / 1000);
-        return new int[] {hours, minutes, seconds};
+
+            int hours = (int) TimeUnit.MILLISECONDS.toHours(milliSeconds);
+            int minutes = (int) TimeUnit.MILLISECONDS.toMinutes(milliSeconds) % 60;
+            int seconds = (int) TimeUnit.MILLISECONDS.toSeconds(milliSeconds) % 60;
+
+            StringBuilder stringBuilder = new StringBuilder();
+            if (hours > 0)
+                stringBuilder.append(hours).append("h ");
+            stringBuilder.append(minutes).append("m ")
+                    .append(seconds).append("s");
+            return stringBuilder.toString();
+        } catch (Exception e) {
+            return UNKNOWN;
+        }
+    }
+
+    public static int calculateNoOfColumns(Context context, float columnWidthDp) {
+        DisplayMetrics displayMetrics = context.getResources().getDisplayMetrics();
+        float screenWidthDp = displayMetrics.widthPixels / displayMetrics.density;
+        return (int) (screenWidthDp / columnWidthDp + 0.5);
     }
 }
