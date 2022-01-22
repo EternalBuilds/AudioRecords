@@ -294,7 +294,7 @@ public class MainActivity extends AppCompatActivity implements SearchView.OnQuer
 
     private void postDeleteAction(Set<String> deletedFiles, long deleteSize) {
         makeToast(deletedFiles.size() + " file" +
-                (deletedFiles.size() > 1 ? "s" : "") + "deleted !");
+                (deletedFiles.size() > 1 ? "s" : "") + " deleted !");
         if (!deletedFiles.isEmpty())
             viewModel.deleteFiles(deletedFiles, deleteSize);
         else

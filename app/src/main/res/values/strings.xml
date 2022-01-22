@@ -19,4 +19,5 @@
     <string name="scroll_to_bottom">Scroll to bottom</string>
     <string name="call_records_logo">Call Records Logo</string>
     <string name="default_call_size">4 MB</string>
+    <string name="share_selected_recordings">Share selected recordings</string>
 </resources>

@@ -33,27 +33,27 @@
             android:textStyle="bold"
             android:textColor="?attr/colorOnBackground"/>
 
-        <Button
+        <ImageButton
             android:id="@+id/shareButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            app:layout_constraintTop_toTopOf="@id/deleteButton"
+            android:background="@drawable/share_bg"
+            android:clickable="true"
+            android:contentDescription="@string/delete_selected_recordings"
+            android:elevation="5dp"
+            android:focusable="true"
+            android:src="@android:drawable/ic_menu_send"
+            android:translationZ="2dp"
+            android:layout_marginEnd="15dp"
             app:layout_constraintBottom_toBottomOf="@id/deleteButton"
             app:layout_constraintEnd_toStartOf="@id/deleteButton"
-            android:layout_marginEnd="20dp"
-            android:translationZ="2dp"
-            android:text="@string/share"
-            android:textColor="?attr/colorOnPrimary"
-            android:textAllCaps="false"
-            app:icon="@android:drawable/ic_menu_send"
-            app:iconTint="?attr/colorOnPrimary"
-            app:iconSize="20dp"/>
+            app:layout_constraintTop_toTopOf="@id/deleteButton"
+            tools:ignore="TouchTargetSizeCheck,RedundantDescriptionCheck" />
 
         <ImageButton
             android:id="@+id/deleteButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
             android:background="@drawable/delete_bg"
             android:clickable="true"
             android:contentDescription="@string/delete_selected_recordings"
@@ -74,13 +74,13 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             android:layout_marginHorizontal="10dp"
-            android:paddingHorizontal="10dp"
             android:layout_marginTop="10dp"
             app:queryHint="Search a person .."
             android:clickable="true"
             app:iconifiedByDefault="false"
             app:queryBackground="@android:color/transparent"
-            android:background="@drawable/search_bg" />
+            android:background="@drawable/search_bg"
+            android:focusable="true" />
 
         <Button
             android:id="@+id/filterButton"
