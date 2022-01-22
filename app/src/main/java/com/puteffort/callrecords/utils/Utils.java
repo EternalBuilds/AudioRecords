@@ -4,7 +4,11 @@ import android.content.Context;
 import android.media.MediaMetadataRetriever;
 import android.util.DisplayMetrics;
 
-import java.io.File;
+import com.puteffort.callrecords.model.CallRecord;
+
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 public class Utils {
@@ -39,9 +43,9 @@ public class Utils {
         }
     }
 
-    public synchronized static String getFormattedDuration(File file) {
+    public synchronized static String getFormattedDuration(String path) {
         try {
-            mediaMetadataRetriever.setDataSource(file.getAbsolutePath());
+            mediaMetadataRetriever.setDataSource(path);
             String durationStr = mediaMetadataRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
             long milliSeconds = Long.parseLong(durationStr);
 
@@ -65,5 +69,12 @@ public class Utils {
         DisplayMetrics displayMetrics = context.getResources().getDisplayMetrics();
         float screenWidthDp = displayMetrics.widthPixels / displayMetrics.density;
         return (int) (screenWidthDp / columnWidthDp + 0.5);
+    }
+
+    public static Set<String> getCallRecordPaths(Collection<CallRecord> callRecords) {
+        Set<String> paths = new HashSet<>();
+        for (CallRecord callRecord: callRecords)
+            paths.add(callRecord.getPath());
+        return paths;
     }
 }

@@ -1,5 +1,7 @@
 package com.puteffort.callrecords.viewmodel;
 
+import static com.puteffort.callrecords.utils.Utils.getFormattedDuration;
+
 import android.app.Application;
 import android.os.AsyncTask;
 import android.os.Handler;
@@ -13,7 +15,6 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.puteffort.callrecords.adapter.CallRecordAdapter;
 import com.puteffort.callrecords.model.CallRecord;
-import com.puteffort.callrecords.utils.Utils;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -30,16 +31,15 @@ public class MainActivityViewModel extends AndroidViewModel implements CallRecor
     private final MutableLiveData<List<CallRecord>> queriedRecordsLiveData;
     private final Handler handler;
 
-    private final Set<String> selectedCallRecords;
+    private final Set<CallRecord> selectedCallRecords;
     private final MutableLiveData<Integer> selectedCallRecordsCount;
+    private long selectedCallRecordsSize = 0;
 
-    private final Map<String, String> pathToDurationMap;
-    private final Map<String, String> pathToDateMap;
-    private final Map<String, String> pathToTimeMap;
+    private final Map<String, String> durationMap;
 
     private final MutableLiveData<Boolean> isDataLoading;
 
-    private final String[] CALL_FOLDERS = {"Call"};
+    private final String[] CALL_FOLDERS = {"Call", "Recordings/Call"};
     private final int LENGTH_TO_CHOP = "Call Recording ".length();
 
     public static final int NAME_SORT = 1;
@@ -59,9 +59,7 @@ public class MainActivityViewModel extends AndroidViewModel implements CallRecor
         selectedCallRecordsCount = new MutableLiveData<>(0);
 
         isDataLoading = new MutableLiveData<>(true);
-        pathToDurationMap = new HashMap<>();
-        pathToDateMap = new HashMap<>();
-        pathToTimeMap = new HashMap<>();
+        durationMap = new HashMap<>();
 
         currentSort = new MutableLiveData<>(DATE_TIME_SORT);
         isAscending = false;
@@ -112,6 +110,7 @@ public class MainActivityViewModel extends AndroidViewModel implements CallRecor
 
                 originalRecords = newOriginalRecords;
                 queriedRecords = newQueriedRecords;
+                handler.post(this::fetchFormattedDuration);
                 sort(currentSort.getValue() == null ? DATE_TIME_SORT : currentSort.getValue());
             } catch (Exception exception) {
                 handler.post(() -> isDataLoading.setValue(false));
@@ -119,9 +118,17 @@ public class MainActivityViewModel extends AndroidViewModel implements CallRecor
         });
     }
 
+    private void fetchFormattedDuration() {
+        AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+            for (CallRecord callRecord: originalRecords) {
+                durationMap.put(callRecord.getPath(), getFormattedDuration(callRecord.getPath()));
+            }
+        });
+    }
+
     public synchronized void sort(int sort) {
+        handler.post(() -> isDataLoading.setValue(true));
         AsyncTask.execute(() -> {
-            handler.post(() -> isDataLoading.setValue(true));
             queriedRecords.sort((r1, r2) -> {
                 switch (sort) {
                     case NAME_SORT:
@@ -161,7 +168,7 @@ public class MainActivityViewModel extends AndroidViewModel implements CallRecor
         });
     }
 
-    public synchronized void deleteFiles(Set<String> deletedFiles) {
+    public synchronized void deleteFiles(Set<String> deletedFiles, long deleteSize) {
         isDataLoading.setValue(true);
         AsyncTask.execute(() -> {
             List<CallRecord> newCallRecords = new ArrayList<>();
@@ -174,7 +181,8 @@ public class MainActivityViewModel extends AndroidViewModel implements CallRecor
                 if (!deletedFiles.contains(callRecord.getPath()))
                     newOriginalCallRecords.add(callRecord);
             }
-            selectedCallRecords.removeAll(deletedFiles);
+            selectedCallRecords.clear();
+            selectedCallRecordsSize -= deleteSize;
             originalRecords = newOriginalCallRecords;
             queriedRecords = newCallRecords;
             handler.post(() -> {
@@ -188,6 +196,7 @@ public class MainActivityViewModel extends AndroidViewModel implements CallRecor
     public synchronized void onQueryTextChange(String newText) {
         if (newText.equals(previousSearch)) return;
         isDataLoading.setValue(true);
+        previousSearch = newText;
         AsyncTask.execute(() -> {
             List<CallRecord> newRecords = new ArrayList<>();
             for (CallRecord callRecord: originalRecords) {
@@ -195,53 +204,44 @@ public class MainActivityViewModel extends AndroidViewModel implements CallRecor
                     newRecords.add(callRecord.getCopy());
             }
             queriedRecords = newRecords;
-            previousSearch = newText;
             sort(currentSort.getValue() == null ? DATE_TIME_SORT : currentSort.getValue());
         });
     }
 
-    public void selectCard(String path, boolean add) {
-        if (add) selectedCallRecords.add(path);
-        else selectedCallRecords.remove(path);
+    public void selectCard(CallRecord callRecord, boolean add) {
+        if (add) {
+            selectedCallRecords.add(callRecord);
+            selectedCallRecordsSize += callRecord.getSize();
+        } else {
+            selectedCallRecords.remove(callRecord);
+            selectedCallRecordsSize -= callRecord.getSize();
+        }
         selectedCallRecordsCount.setValue(selectedCallRecords.size());
     }
 
     @Override
     public String getFileDuration(String path) {
-        if (!pathToDurationMap.containsKey(path)) {
-            pathToDurationMap.put(path, Utils.getFormattedDuration(new File(path)));
+        if (!durationMap.containsKey(path)) {
+            durationMap.put(path, getFormattedDuration(path));
         }
-        return pathToDurationMap.get(path);
+        return durationMap.get(path);
     }
 
     @Override
-    public String getFileDate(String date) {
-        if (!pathToDateMap.containsKey(date)) {
-            pathToDateMap.put(date, Utils.getFormattedDate(date));
-        }
-        return pathToDateMap.get(date);
-    }
-
-    @Override
-    public String getFileTime(String time) {
-        if (!pathToTimeMap.containsKey(time)) {
-            pathToTimeMap.put(time, Utils.getFormattedTime(time));
-        }
-        return pathToTimeMap.get(time);
-    }
-
-    @Override
-    public boolean isChecked(String path) {
-        return selectedCallRecords.contains(path);
+    public boolean isChecked(CallRecord callRecord) {
+        return selectedCallRecords.contains(callRecord);
     }
 
     public synchronized void wholeSelection(boolean selectAll) {
         AsyncTask.execute(() -> {
             List<CallRecord> newRecords = new ArrayList<>();
+            selectedCallRecordsSize = 0;
             for (CallRecord callRecord: queriedRecords) {
                 newRecords.add(callRecord.getCopy(selectAll));
-                if (selectAll)
-                    selectedCallRecords.add(callRecord.getPath());
+                if (selectAll) {
+                    selectedCallRecords.add(callRecord);
+                    selectedCallRecordsSize += callRecord.getSize();
+                }
             }
             queriedRecords = newRecords;
             if (!selectAll)
@@ -261,12 +261,16 @@ public class MainActivityViewModel extends AndroidViewModel implements CallRecor
         return isAscendingLiveData;
     }
 
-    public Set<String> getSelectedCallRecords() {
+    public Set<CallRecord> getSelectedCallRecords() {
         return selectedCallRecords;
     }
 
     public LiveData<Integer> getSelectedCallRecordsCount() {
         return selectedCallRecordsCount;
+    }
+
+    public long getSelectedCallRecordsSize() {
+        return selectedCallRecordsSize;
     }
 
     public int getQueriedRecordsCount() {

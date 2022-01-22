@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     app:cardCornerRadius="20dp"
-    android:layout_marginHorizontal="10dp"
+    android:layout_marginHorizontal="5dp"
     android:layout_marginVertical="5dp"
     android:checkable="true"
     android:clickable="true"
@@ -17,13 +17,25 @@
 
         <TextView
             android:id="@+id/name_text_view"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/call_size_text_view"
+            android:layout_marginEnd="5dp"
             android:text="@string/default_person_name"
             android:textStyle="bold"
             android:textSize="20sp"
             android:textColor="?attr/colorOnSurface"/>
+
+        <TextView
+            android:id="@+id/call_size_text_view"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:layout_constraintEnd_toEndOf="@id/call_date_time_text_view"
+            app:layout_constraintTop_toTopOf="@id/name_text_view"
+            app:layout_constraintBottom_toBottomOf="@id/name_text_view"
+            android:text="@string/default_call_size"/>
 
         <TextView
             android:id="@+id/call_duration_text_view"

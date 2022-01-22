@@ -1,5 +1,7 @@
 package com.puteffort.callrecords.adapter;
 
+import static android.text.format.Formatter.formatFileSize;
+
 import android.content.Context;
 import android.os.AsyncTask;
 import android.os.Handler;
@@ -16,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.card.MaterialCardView;
 import com.puteffort.callrecords.R;
 import com.puteffort.callrecords.model.CallRecord;
+import com.puteffort.callrecords.utils.Utils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,14 +32,13 @@ public class CallRecordAdapter extends RecyclerView.Adapter<CallRecordAdapter.Ca
 
     public interface CallRecordAction {
         boolean clickCard(CallRecord callRecord, boolean isChecked);
-        void longSelectCard(String path, boolean add);
+        void longSelectCard(CallRecord callRecord, boolean add);
+        void scrollToStart();
     }
 
     public interface ViewModelInterface {
         String getFileDuration(String path);
-        String getFileDate(String path);
-        String getFileTime(String path);
-        boolean isChecked(String path);
+        boolean isChecked(CallRecord callRecord);
     }
 
     public CallRecordAdapter(Context context, CallRecordAction callRecordAction, ViewModelInterface viewModel) {
@@ -52,6 +54,7 @@ public class CallRecordAdapter extends RecyclerView.Adapter<CallRecordAdapter.Ca
         this.callRecords.clear();
         this.callRecords.addAll(callRecords);
         diffResult.dispatchUpdatesTo(this);
+        callRecordAction.scrollToStart();
     }
 
     @NonNull
@@ -63,18 +66,17 @@ public class CallRecordAdapter extends RecyclerView.Adapter<CallRecordAdapter.Ca
 
     @Override
     public void onBindViewHolder(@NonNull CallRecordHolder holder, int position) {
-        AsyncTask.execute(() -> {
-            CallRecord callRecord = callRecords.get(position);
+        CallRecord callRecord = callRecords.get(position);
+        AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> { // Getting file duration is a CPU intensive task
             String duration = viewModel.getFileDuration(callRecord.getPath());
-            String dateTime = viewModel.getFileDate(callRecord.getDate()) + "    "
-                    + viewModel.getFileTime(callRecord.getTime());
-            handler.post(() -> {
-                holder.duration.setText(duration);
-                holder.name.setText(callRecord.getName());
-                holder.dateTime.setText(dateTime);
-                holder.cardView.setChecked(viewModel.isChecked(callRecord.getPath()));
-            });
+            handler.post(() -> holder.duration.setText(duration));
         });
+        String dateTime = Utils.getFormattedDate(callRecord.getDate()) + "    "
+                + Utils.getFormattedTime(callRecord.getTime());
+        holder.name.setText(callRecord.getName());
+        holder.dateTime.setText(dateTime);
+        holder.cardView.setChecked(viewModel.isChecked(callRecord));
+        holder.size.setText(formatFileSize(context, callRecord.getSize()));
     }
 
     @Override
@@ -113,7 +115,7 @@ public class CallRecordAdapter extends RecyclerView.Adapter<CallRecordAdapter.Ca
     }
 
     class CallRecordHolder extends RecyclerView.ViewHolder {
-        TextView name, dateTime, duration;
+        TextView name, dateTime, duration, size;
         MaterialCardView cardView;
 
         public CallRecordHolder(@NonNull View itemView) {
@@ -121,13 +123,14 @@ public class CallRecordAdapter extends RecyclerView.Adapter<CallRecordAdapter.Ca
             name = itemView.findViewById(R.id.name_text_view);
             dateTime = itemView.findViewById(R.id.call_date_time_text_view);
             duration = itemView.findViewById(R.id.call_duration_text_view);
+            size = itemView.findViewById(R.id.call_size_text_view);
             cardView = (MaterialCardView) itemView;
 
             itemView.setOnLongClickListener(view -> {
                 cardView.setChecked(!cardView.isChecked());
                 CallRecord callRecord = callRecords.get(getAdapterPosition());
                 callRecord.setChecked(cardView.isChecked());
-                callRecordAction.longSelectCard(callRecord.getPath(), cardView.isChecked());
+                callRecordAction.longSelectCard(callRecord, cardView.isChecked());
                 return true;
             });
 
