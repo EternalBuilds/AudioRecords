@@ -167,8 +167,13 @@ public class MainActivity extends AppCompatActivity implements SearchView.OnQuer
     private void setObservers() {
         viewModel.getQueriedRecordsLiveData().observe(this, queriedRecords -> {
             if (queriedRecords == null) return;
-            binding.emptyRecyclerViewMessage.setVisibility(queriedRecords.isEmpty() ? VISIBLE : View.INVISIBLE);
             callRecordAdapter.setCallRecords(queriedRecords);
+            if (queriedRecords.isEmpty()) {
+                binding.emptyRecyclerViewMessage.setText(getString(R.string.no_recordings_found));
+                binding.emptyRecyclerViewMessage.setVisibility(VISIBLE);
+            } else {
+                binding.emptyRecyclerViewMessage.setVisibility(View.INVISIBLE);
+            }
         });
 
         viewModel.isAscendingOrder().observe(this, isAscending -> {
