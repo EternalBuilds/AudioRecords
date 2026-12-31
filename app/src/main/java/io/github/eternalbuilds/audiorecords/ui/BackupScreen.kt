@@ -278,7 +278,7 @@ fun AutoExportScreen(onBack: () -> Unit) {
 
     SectionHeader(stringResource(R.string.keep_last))
     SectionCard {
-      Column(Modifier.padding(16.dp)) {
+      Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         // Typed or stepped, as in SMS2Email+.
         CountField(
             text = keepText,
