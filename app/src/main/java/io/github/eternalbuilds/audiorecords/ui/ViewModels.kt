@@ -212,6 +212,8 @@ class FolderViewModel(
       val files: List<AudioFile> = emptyList(),
       /** For each pattern, how many files it picks (a file goes to the first that fits). */
       val picked: List<Int> = emptyList(),
+      /** Names of the files no pattern fits, A to Z. */
+      val unmatched: List<String> = emptyList(),
   )
 
   val state: StateFlow<UiState> =
@@ -219,13 +221,14 @@ class FolderViewModel(
             val folder = s.folder(key)
             val inside = if (folder == null) emptyList() else files.filter { folder.contains(it) }.sortedByDescending { it.modified }
             val picked = IntArray(folder?.patterns?.size ?: 0)
+            val unmatched = mutableListOf<String>()
             if (folder != null) {
               for (f in inside) {
                 val i = folder.patterns.indexOfFirst { p -> p.compiled?.match(f.baseName) != null }
-                if (i >= 0) picked[i]++
+                if (i >= 0) picked[i]++ else unmatched += f.fileName
               }
             }
-            UiState(true, folder, inside, picked.toList())
+            UiState(true, folder, inside, picked.toList(), unmatched.sortedWith(String.CASE_INSENSITIVE_ORDER))
           }
           // Matching thousands of names is too slow for the main thread.
           .flowOn(Dispatchers.Default)

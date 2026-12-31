@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -116,7 +117,6 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
 
   var pattern by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("{name}")) }
   var title by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("{name}")) }
-  var showUnmatched by rememberSaveable { mutableStateOf(false) }
   var fileTime by rememberSaveable { mutableStateOf(FileTime.CREATED) }
   var useNameTime by rememberSaveable { mutableStateOf(true) }
   var filled by rememberSaveable { mutableStateOf(index == null) }
@@ -317,39 +317,7 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
           preview?.let { pluralStringResource(R.plurals.preview_count, files.size, it.count, files.size) }
               ?: stringResource(R.string.counting))
       // The files left out, so the user can see what another pattern or a change should catch.
-      val unmatched = preview?.unmatched.orEmpty()
-      if (unmatched.isNotEmpty()) {
-        SectionCard {
-          ListItem(
-              modifier = Modifier.clickable { showUnmatched = true },
-              colors = transparentListItem(),
-              headlineContent = { Text(stringResource(R.string.unmatched_files)) },
-              supportingContent = { Text(pluralStringResource(R.plurals.unmatched_count, unmatched.size, unmatched.size)) },
-              trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
-          )
-        }
-        if (showUnmatched) {
-          AlertDialog(
-              onDismissRequest = { showUnmatched = false },
-              confirmButton = { TextButton(onClick = { showUnmatched = false }) { Text(stringResource(R.string.close)) } },
-              title = { Text(stringResource(R.string.unmatched_files)) },
-              text = {
-                Column {
-                  Text(stringResource(R.string.unmatched_help), style = MaterialTheme.typography.bodyMedium)
-                  LazyColumn(Modifier.padding(top = 12.dp).heightIn(max = 400.dp)) {
-                    items(unmatched) { name ->
-                      Text(
-                          name,
-                          style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                          modifier = Modifier.padding(vertical = 6.dp),
-                      )
-                    }
-                  }
-                }
-              },
-          )
-        }
-      }
+      UnmatchedFiles(preview?.unmatched.orEmpty(), stringResource(R.string.unmatched_help))
     }
   }
 
@@ -363,6 +331,50 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
           onClose()
         },
         onDismiss = { confirmRemove = false },
+    )
+  }
+}
+
+/**
+ * A row naming how many of a folder's files no file pattern fits, which opens the list of them,
+ * so the user can see what another pattern or a change should catch. Shows nothing when every
+ * file fits. Used by the folder page and the file pattern editor; [help] says which patterns
+ * were counted.
+ */
+@Composable
+fun UnmatchedFiles(unmatched: List<String>, help: String) {
+  if (unmatched.isEmpty()) return
+  var open by rememberSaveable { mutableStateOf(false) }
+  // Apart from the footer line above it.
+  Spacer(Modifier.height(16.dp))
+  SectionCard {
+    ListItem(
+        modifier = Modifier.clickable { open = true },
+        colors = transparentListItem(),
+        headlineContent = { Text(stringResource(R.string.unmatched_files)) },
+        supportingContent = { Text(pluralStringResource(R.plurals.unmatched_count, unmatched.size, unmatched.size)) },
+        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
+    )
+  }
+  if (open) {
+    AlertDialog(
+        onDismissRequest = { open = false },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.close)) } },
+        title = { Text(stringResource(R.string.unmatched_files)) },
+        text = {
+          Column {
+            Text(help, style = MaterialTheme.typography.bodyMedium)
+            LazyColumn(Modifier.padding(top = 12.dp).heightIn(max = 400.dp)) {
+              items(unmatched) { name ->
+                Text(
+                    name,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+              }
+            }
+          }
+        },
     )
   }
 }

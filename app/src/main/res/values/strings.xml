@@ -140,8 +140,8 @@
     <string name="file_modified">Last modified</string>
     <string name="preview">Preview</string>
     <plurals name="preview_count">
-        <item quantity="one">Fits %1$d of %2$d file in this folder. Above are examples that fit.</item>
-        <item quantity="other">Fits %1$d of %2$d files in this folder. Above are examples that fit.</item>
+        <item quantity="one">Fits %1$d of %2$d file in this folder</item>
+        <item quantity="other">Fits %1$d of %2$d files in this folder</item>
     </plurals>
     <string name="err_empty">Write a file pattern.</string>
     <string name="err_braces">Each { needs a matching }.</string>
@@ -161,6 +161,7 @@
         <item quantity="other">%d files in this folder aren\'t shown</item>
     </plurals>
     <string name="unmatched_help">No file pattern of this folder fits these files, counting this one as you wrote it. Change it, or add a file pattern for them.</string>
+    <string name="unmatched_help_folder">No file pattern of this folder fits these files. Change a file pattern, or add one for them.</string>
     <string name="close">Close</string>
     <string name="err_title_empty">Write a title.</string>
     <string name="err_title_unknown">The title uses a variable that isn\'t in the file pattern.</string>
