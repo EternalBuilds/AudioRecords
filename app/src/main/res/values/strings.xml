@@ -120,12 +120,14 @@
     <string name="remove_pattern_text">Files that fit only this one will no longer be shown.</string>
     <string name="file_name">File pattern</string>
     <string name="pattern">Pattern</string>
-    <string name="pattern_help">Write the file name, without its extension, with the changing parts in braces. {name1} is any text, and you can name it as you like. {date:yyMMdd} and {time:HHmmss} are an optional date and time: yyyy or yy year, MM month, dd day, HH hour (0–23), hh hour (1–12), mm minutes, ss seconds, a AM/PM. Any order and separators work, such as yyyy-MM-dd or dd.MM.yy. Upper or lower case doesn\'t matter, except HH and hh. Other text must match exactly. For files named in different ways, add one file pattern for each.</string>
+    <string name="pattern_help">Write the file name, without its extension, with the changing parts in braces. {name} is any text, kept for the title; you can call it as you like, such as {number}. {*} is any text, or none, that isn\'t kept. {date:yyMMdd} and {time:HHmmss} are a date and time: yyyy or yy year, MM month, dd day, HH hour (0–23), hh hour (1–12), mm minutes, ss seconds, a AM/PM. Any order and separators work, such as yyyy-MM-dd or dd.MM.yy. Upper or lower case doesn\'t matter, except HH and hh.\n\nText in square brackets may be missing: Call [recording ]{name} fits both \"Call recording Mom\" and \"Call Mom\". Use | for choices: Call [recording |rec ]{name} also fits \"Call rec Mom\". Other text must match exactly; to match a bracket or brace itself, put \\ before it, such as \\[.\n\nFor files named in very different ways, add one file pattern for each.</string>
     <string name="insert_variable">Variable</string>
+    <string name="insert_any">Any text</string>
+    <string name="insert_optional">Optional text</string>
     <string name="insert_date">Date</string>
     <string name="insert_time">Time</string>
     <string name="title_required">Title (required)</string>
-    <string name="title_formula">Title, such as {name1} - {name2}</string>
+    <string name="title_formula">Title, such as Call with {name}</string>
     <string name="date_and_time">Date and time</string>
     <string name="use_name_time">Use the file name\'s date and time</string>
     <string name="name_has_both">The file name has a date and a time</string>
@@ -150,6 +152,16 @@
     <string name="err_same_name">Each variable needs its own name.</string>
     <string name="err_bad_date">The date format uses only y, M and d, such as yyMMdd.</string>
     <string name="err_bad_time">The time format uses only H, h, m, s and a, such as HHmmss.</string>
+    <string name="err_brackets">Each [ needs a matching ].</string>
+    <string name="err_empty_optional">Write the optional text inside the square brackets.</string>
+    <string name="err_part_in_optional">Square brackets hold plain text only, without braces.</string>
+    <string name="unmatched_files">Files no pattern fits</string>
+    <plurals name="unmatched_count">
+        <item quantity="one">%d file in this folder isn\'t shown</item>
+        <item quantity="other">%d files in this folder aren\'t shown</item>
+    </plurals>
+    <string name="unmatched_help">No file pattern of this folder fits these files, counting this one as you wrote it. Change it, or add a file pattern for them.</string>
+    <string name="close">Close</string>
     <string name="err_title_empty">Write a title.</string>
     <string name="err_title_unknown">The title uses a variable that isn\'t in the file pattern.</string>
 

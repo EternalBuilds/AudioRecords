@@ -1,7 +1,7 @@
 package io.github.eternalbuilds.audiorecords.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,10 +9,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.DataArray
 import androidx.compose.material.icons.outlined.DataObject
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.foundation.layout.height
@@ -80,7 +86,15 @@ import io.github.eternalbuilds.kit.ui.transparentListItem
 import java.time.LocalTime
 
 /** How many of the folder's files a pattern fits, and the first few it reads. */
-private class Preview(val count: Int, val examples: List<Pair<AudioFile, NameMatch>>)
+private class Preview(
+    val count: Int,
+    val examples: List<Pair<AudioFile, NameMatch>>,
+    /** Files no pattern of the folder fits, counting this one as written. */
+    val unmatched: List<String>,
+)
+
+/** Names offered for new variables, in order; the user can rename them. */
+private val VARIABLE_NAMES = listOf("name", "number", "place", "note", "extra")
 
 private val DATE_FORMATS = listOf("yyyyMMdd", "yyMMdd", "yyyy-MM-dd", "dd-MM-yyyy", "dd.MM.yyyy")
 private val TIME_FORMATS = listOf("HHmmss", "HHmm", "HH-mm-ss", "HH.mm.ss", "hh-mm a")
@@ -100,8 +114,9 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
   val state by vm.state.collectAsStateWithLifecycle()
   val existing = index?.let { state.folder?.patterns?.getOrNull(it) }
 
-  var pattern by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("{name1}")) }
-  var title by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("{name1}")) }
+  var pattern by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("{name}")) }
+  var title by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("{name}")) }
+  var showUnmatched by rememberSaveable { mutableStateOf(false) }
   var fileTime by rememberSaveable { mutableStateOf(FileTime.CREATED) }
   var useNameTime by rememberSaveable { mutableStateOf(true) }
   var filled by rememberSaveable { mutableStateOf(index == null) }
@@ -159,11 +174,18 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
             isError = patternError != null,
         )
         patternError?.let { ErrorText(stringResource(errorText(it))) }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Token(Icons.Outlined.DataObject, stringResource(R.string.insert_variable)) {
             val used = compiled?.variables.orEmpty()
-            val name = generateSequence(1) { it + 1 }.map { "name$it" }.first { n -> used.none { it.equals(n, true) } }
+            val name = (VARIABLE_NAMES.asSequence() + generateSequence(2) { it + 1 }.map { "extra$it" })
+                .first { n -> used.none { it.equals(n, true) } }
             pattern = pattern.insert("{$name}")
+          }
+          Token(Icons.Outlined.MoreHoriz, stringResource(R.string.insert_any)) { pattern = pattern.insert("{*}") }
+          // Brackets with the cursor between them, ready for the text that may be missing.
+          Token(Icons.Outlined.DataArray, stringResource(R.string.insert_optional)) {
+            val v = pattern.insert("[]")
+            pattern = v.copy(selection = TextRange(v.selection.start - 1))
           }
           FormatToken(Icons.Outlined.CalendarToday, stringResource(R.string.insert_date), DATE_FORMATS) { pattern = pattern.insert("{date:$it}") }
           FormatToken(Icons.Outlined.Schedule, stringResource(R.string.insert_time), TIME_FORMATS) { pattern = pattern.insert("{time:$it}") }
@@ -186,7 +208,7 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
         titleError?.let { ErrorText(stringResource(errorText(it))) }
         val variables = compiled?.variables.orEmpty()
         if (variables.isNotEmpty()) {
-          Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (v in variables) Token(Icons.Outlined.DataObject, v) { title = title.insert("{$v}") }
           }
         }
@@ -248,19 +270,25 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
       // Counted off the main thread, a moment after typing stops; "Counting…" until then, so a
       // big folder never freezes the editor and an old count is never shown as the new one.
       val files = state.files
-      val preview by produceState<Preview?>(null, pattern.text, files) {
+      val others = state.folder?.patterns.orEmpty().filterIndexed { i, _ -> i != index }.mapNotNull { it.compiled }
+      val preview by produceState<Preview?>(null, pattern.text, files, others) {
         value = null
         delay(250)
         value =
             withContext(Dispatchers.Default) {
               var count = 0
               val examples = mutableListOf<Pair<AudioFile, NameMatch>>()
+              val unmatched = mutableListOf<String>()
               for (f in files) {
-                val m = compiled.match(f.baseName) ?: continue
+                val m = compiled.match(f.baseName)
+                if (m == null) {
+                  if (others.none { it.match(f.baseName) != null }) unmatched += f.fileName
+                  continue
+                }
                 count++
                 if (examples.size < 3) examples += f to m
               }
-              Preview(count, examples)
+              Preview(count, examples, unmatched.sortedWith(String.CASE_INSENSITIVE_ORDER))
             }
       }
       SectionHeader(stringResource(R.string.preview))
@@ -288,6 +316,40 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
       Footer(
           preview?.let { pluralStringResource(R.plurals.preview_count, files.size, it.count, files.size) }
               ?: stringResource(R.string.counting))
+      // The files left out, so the user can see what another pattern or a change should catch.
+      val unmatched = preview?.unmatched.orEmpty()
+      if (unmatched.isNotEmpty()) {
+        SectionCard {
+          ListItem(
+              modifier = Modifier.clickable { showUnmatched = true },
+              colors = transparentListItem(),
+              headlineContent = { Text(stringResource(R.string.unmatched_files)) },
+              supportingContent = { Text(pluralStringResource(R.plurals.unmatched_count, unmatched.size, unmatched.size)) },
+              trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
+          )
+        }
+        if (showUnmatched) {
+          AlertDialog(
+              onDismissRequest = { showUnmatched = false },
+              confirmButton = { TextButton(onClick = { showUnmatched = false }) { Text(stringResource(R.string.close)) } },
+              title = { Text(stringResource(R.string.unmatched_files)) },
+              text = {
+                Column {
+                  Text(stringResource(R.string.unmatched_help), style = MaterialTheme.typography.bodyMedium)
+                  LazyColumn(Modifier.padding(top = 12.dp).heightIn(max = 400.dp)) {
+                    items(unmatched) { name ->
+                      Text(
+                          name,
+                          style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                          modifier = Modifier.padding(vertical = 6.dp),
+                      )
+                    }
+                  }
+                }
+              },
+          )
+        }
+      }
     }
   }
 
@@ -316,6 +378,9 @@ private fun errorText(e: PatternError) =
       PatternError.SAME_NAME -> R.string.err_same_name
       PatternError.BAD_DATE -> R.string.err_bad_date
       PatternError.BAD_TIME -> R.string.err_bad_time
+      PatternError.BRACKETS -> R.string.err_brackets
+      PatternError.EMPTY_OPTIONAL -> R.string.err_empty_optional
+      PatternError.PART_IN_OPTIONAL -> R.string.err_part_in_optional
       PatternError.TITLE_EMPTY -> R.string.err_title_empty
       PatternError.TITLE_BRACES -> R.string.err_braces
       PatternError.TITLE_UNKNOWN -> R.string.err_title_unknown

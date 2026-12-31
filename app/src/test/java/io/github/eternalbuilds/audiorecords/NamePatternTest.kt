@@ -135,6 +135,51 @@ class NamePatternTest {
     assertEquals(LocalDateTime.of(2026, 12, 2, 9, 30), a.dateTime)
   }
 
+  private fun name(pattern: String, file: String) =
+      (compilePattern(pattern) as PatternCheck.Ok).compiled.match(file)?.values?.get("name")
+
+  @Test
+  fun `text in square brackets may be missing`() {
+    val p = "Call [recording ]{name}"
+    assertEquals("Mom", name(p, "Call recording Mom"))
+    assertEquals("Mom", name(p, "Call Mom"))
+    assertNull(name(p, "Voice Mom"))
+  }
+
+  @Test
+  fun `square brackets can offer choices`() {
+    val p = "Call [recording|rec] {name}"
+    assertEquals("Mom", name(p, "Call recording Mom"))
+    assertEquals("Mom", name(p, "Call rec Mom"))
+    assertEquals("Mom", name(p, "Call  Mom"))
+    // The longest choice is tried first, so "rec" doesn't leave "ording" in the name.
+    assertEquals("Mom", name("Call [rec|recording ]{name}", "Call recording Mom"))
+  }
+
+  @Test
+  fun `any text is skipped`() {
+    assertEquals("Mom", name("{*}Call {name}_{*}", "2026 Call Mom_x1"))
+    assertEquals("Mom", name("{*}Call {name}_{*}", "Call Mom_"))
+    val c = (compilePattern("{*} {name}") as PatternCheck.Ok).compiled
+    assertEquals(listOf("name"), c.variables)
+    assertEquals(PatternError.TITLE_UNKNOWN, checkTitle("{*}", c))
+  }
+
+  @Test
+  fun `a backslash makes brackets plain text`() {
+    assertEquals("Mom", name("\\[Call\\] {name}", "[Call] Mom"))
+    assertNull(name("\\[Call\\] {name}", "Call Mom"))
+  }
+
+  @Test
+  fun `bracket mistakes are named`() {
+    assertEquals(PatternError.BRACKETS, error("Call [recording {name}"))
+    assertEquals(PatternError.BRACKETS, error("Call ] {name}"))
+    assertEquals(PatternError.EMPTY_OPTIONAL, error("Call [] {name}"))
+    assertEquals(PatternError.PART_IN_OPTIONAL, error("Call [{name}]"))
+    assertEquals(PatternError.BRACES, error("Call } {name}"))
+  }
+
   @Test
   fun `AM and PM times are read`() {
     val c = (compilePattern("{n} {time:hh-mm a}") as PatternCheck.Ok).compiled

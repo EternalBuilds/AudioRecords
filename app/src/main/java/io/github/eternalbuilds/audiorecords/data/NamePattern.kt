@@ -20,11 +20,15 @@ enum class FileTime {
  *
  * [pattern] is matched against the whole file name, without its extension. Parts in braces are
  * read from the name; everything else must appear as written:
- * - `{name1}` is any text, kept in a variable the user names.
+ * - `{name}` is any text, kept in a variable the user names.
+ * - `{*}` is any text, maybe none, that isn't kept.
  * - `{date:FORMAT}` and `{time:FORMAT}` are an optional date and time, written with Java's
  *   [DateTimeFormatter] letters (`yyyy`, `yy`, `MM`, `dd`, `HH`, `hh`, `mm`, `ss`, `a`).
+ * - `[text]` is text that may be missing, and `[one|other]` either of them or neither, so
+ *   `Call [recording ]{name}` fits both "Call recording Mom" and "Call Mom".
+ * - A backslash makes `{ } [ ] |` plain text: `\[`.
  *
- * [title] says what to show, from the variables: `{name1} - {name2}`. The date and time come
+ * [title] says what to show, from the variables: `Call with {name}`. The date and time come
  * from the name when it has them and [useNameTime] is on; otherwise from the file, as [fileTime]
  * says.
  */
@@ -41,6 +45,9 @@ data class FilePattern(
 /** One part of a pattern. */
 sealed interface Part {
   data class Variable(val name: String) : Part
+
+  /** `{*}`: any text, maybe none, that isn't kept. */
+  data object AnyText : Part
 
   data class Date(val format: String) : Part
 
@@ -61,6 +68,9 @@ enum class PatternError {
   SAME_NAME,
   BAD_DATE,
   BAD_TIME,
+  BRACKETS,
+  EMPTY_OPTIONAL,
+  PART_IN_OPTIONAL,
   TITLE_EMPTY,
   TITLE_BRACES,
   TITLE_UNKNOWN,
@@ -92,6 +102,7 @@ class Compiled internal constructor(val parts: List<Part>, private val regex: Re
       val text = m.groupValues[i + 1]
       when (part) {
         is Part.Variable -> values[part.name] = text.trim()
+        Part.AnyText -> {}
         is Part.Date -> date = parse(text, part.format) { s, f -> LocalDate.parse(s, f) } ?: return null
         is Part.Time -> time = parse(text, part.format) { s, f -> LocalTime.parse(s, f) } ?: return null
       }
@@ -106,38 +117,106 @@ private val NAME = Regex("""[\p{L}_][\p{L}\p{N}_]*""")
 private val DATE_LETTERS = setOf('y', 'u', 'M', 'd')
 private val TIME_LETTERS = setOf('H', 'h', 'm', 's', 'a')
 
+/** Characters a backslash makes plain text. */
+private const val SPECIAL = "{}[]|\\"
+
 fun compilePattern(text: String): PatternCheck {
   if (text.isBlank()) return PatternCheck.Error(PatternError.EMPTY)
   val parts = mutableListOf<Part>()
   val regex = StringBuilder()
-  var last = 0
-  for (m in PART.findAll(text)) {
-    if (m.range.first > last) regex.append(Regex.escape(text.substring(last, m.range.first)))
-    val part =
-        when (val p = parsePart(m.groupValues[1].trim())) {
-          is PartResult.Error -> return PatternCheck.Error(p.error)
-          is PartResult.Ok -> p.part
-        }
-    when (part) {
-      is Part.Date -> if (parts.any { it is Part.Date }) return PatternCheck.Error(PatternError.TWO_DATES)
-      is Part.Time -> if (parts.any { it is Part.Time }) return PatternCheck.Error(PatternError.TWO_TIMES)
-      is Part.Variable ->
-          if (parts.any { it is Part.Variable && it.name.equals(part.name, ignoreCase = true) })
-              return PatternCheck.Error(PatternError.SAME_NAME)
-    }
-    parts += part
-    regex.append(
-        when (part) {
-          is Part.Variable -> "(.+?)"
-          is Part.Date -> "(" + formatRegex(part.format, DATE_LETTERS) + ")"
-          is Part.Time -> "(" + formatRegex(part.format, TIME_LETTERS) + ")"
-        })
-    last = m.range.last + 1
+  val plain = StringBuilder()
+  fun flush() {
+    if (plain.isNotEmpty()) regex.append(Regex.escape(plain.toString()))
+    plain.clear()
   }
-  if (last < text.length) regex.append(Regex.escape(text.substring(last)))
-  if (text.count { it == '{' } != parts.size || text.count { it == '}' } != parts.size)
-      return PatternCheck.Error(PatternError.BRACES)
+  var i = 0
+  while (i < text.length) {
+    val c = text[i]
+    when {
+      // \[ is a plain [, and so on.
+      c == '\\' && i + 1 < text.length && text[i + 1] in SPECIAL -> {
+        plain.append(text[i + 1])
+        i += 2
+      }
+      c == '{' -> {
+        val end = text.indexOf('}', i + 1)
+        if (end < 0 || text.substring(i + 1, end).contains('{')) return PatternCheck.Error(PatternError.BRACES)
+        val part =
+            when (val p = parsePart(text.substring(i + 1, end).trim())) {
+              is PartResult.Error -> return PatternCheck.Error(p.error)
+              is PartResult.Ok -> p.part
+            }
+        when (part) {
+          is Part.Date -> if (parts.any { it is Part.Date }) return PatternCheck.Error(PatternError.TWO_DATES)
+          is Part.Time -> if (parts.any { it is Part.Time }) return PatternCheck.Error(PatternError.TWO_TIMES)
+          is Part.Variable ->
+              if (parts.any { it is Part.Variable && it.name.equals(part.name, ignoreCase = true) })
+                  return PatternCheck.Error(PatternError.SAME_NAME)
+          Part.AnyText -> {}
+        }
+        flush()
+        parts += part
+        regex.append(
+            when (part) {
+              is Part.Variable -> "(.+?)"
+              Part.AnyText -> "(.*?)"
+              is Part.Date -> "(" + formatRegex(part.format, DATE_LETTERS) + ")"
+              is Part.Time -> "(" + formatRegex(part.format, TIME_LETTERS) + ")"
+            })
+        i = end + 1
+      }
+      // [text] may be there or not; [a|b] is a, b or neither.
+      c == '[' -> {
+        // A missing ] is named first, as it is the likelier mistake.
+        if (!hasClosing(text, i + 1)) return PatternCheck.Error(PatternError.BRACKETS)
+        val choices = mutableListOf(StringBuilder())
+        var j = i + 1
+        while (j < text.length && text[j] != ']') {
+          val d = text[j]
+          when {
+            d == '\\' && j + 1 < text.length && text[j + 1] in SPECIAL -> {
+              choices.last().append(text[j + 1])
+              j++
+            }
+            d == '|' -> choices += StringBuilder()
+            d == '{' || d == '}' -> return PatternCheck.Error(PatternError.PART_IN_OPTIONAL)
+            d == '[' -> return PatternCheck.Error(PatternError.BRACKETS)
+            else -> choices.last().append(d)
+          }
+          j++
+        }
+        if (j >= text.length) return PatternCheck.Error(PatternError.BRACKETS)
+        if (choices.all { it.isEmpty() }) return PatternCheck.Error(PatternError.EMPTY_OPTIONAL)
+        flush()
+        // Longest first, so "recording " is tried before "rec".
+        val alternatives = choices.map { it.toString() }.filter { it.isNotEmpty() }.distinct().sortedByDescending { it.length }
+        regex.append("(?:").append(alternatives.joinToString("|") { Regex.escape(it) }).append(")?")
+        i = j + 1
+      }
+      c == '}' -> return PatternCheck.Error(PatternError.BRACES)
+      c == ']' -> return PatternCheck.Error(PatternError.BRACKETS)
+      else -> {
+        plain.append(c)
+        i++
+      }
+    }
+  }
+  flush()
   return PatternCheck.Ok(Compiled(parts, Regex(regex.toString())))
+}
+
+/** Whether a `]` without a backslash follows [from], before any other `[`. */
+private fun hasClosing(text: String, from: Int): Boolean {
+  var j = from
+  while (j < text.length) {
+    when (text[j]) {
+      '\\' -> j++
+      ']' -> return true
+      '[' -> return false
+    }
+    j++
+  }
+  return false
 }
 
 private sealed interface PartResult {
@@ -148,6 +227,7 @@ private sealed interface PartResult {
 
 private fun parsePart(body: String): PartResult {
   if (body.isEmpty()) return PartResult.Error(PatternError.EMPTY_PART)
+  if (body == "*") return PartResult.Ok(Part.AnyText)
   val colon = body.indexOf(':')
   if (colon >= 0) {
     val kind = body.substring(0, colon).trim().lowercase(Locale.ROOT)
