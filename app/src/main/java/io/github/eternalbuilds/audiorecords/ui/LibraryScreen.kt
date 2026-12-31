@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -489,17 +490,23 @@ private fun Filters(
         }
       }
     }
-    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(
-          if (f.isEmpty) pluralStringResource(R.plurals.audio_count, state.audios.size, state.audios.size)
-          else stringResource(R.string.shown_of, state.audios.size, state.allCount),
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Spacer(Modifier.width(8.dp))
-      SizePill(formatSize(context, state.shownBytes))
-      Spacer(Modifier.weight(1f))
-      if (!f.isEmpty) TextButton(onClick = onClear) { Text(stringResource(R.string.clear_filters)) }
+    // The count and size centred across the page; Clear filters, when shown, at the end.
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 4.dp)) {
+      Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (f.isEmpty) pluralStringResource(R.plurals.audio_count, state.audios.size, state.audios.size)
+            else stringResource(R.string.shown_of, state.audios.size, state.allCount),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(8.dp))
+        SizePill(formatSize(context, state.shownBytes))
+      }
+      if (!f.isEmpty) {
+        TextButton(onClick = onClear, modifier = Modifier.align(Alignment.CenterEnd)) {
+          Text(stringResource(R.string.clear_filters))
+        }
+      }
     }
   }
 
