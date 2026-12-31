@@ -10,7 +10,8 @@ import kotlinx.serialization.Serializable
 enum class Sort {
   NEWEST,
   OLDEST,
-  NAME,
+  NAME_AZ,
+  NAME_ZA,
   LARGEST,
   LONGEST,
 }
@@ -27,7 +28,7 @@ data class Filter(
      */
     val fromTime: LocalTime? = null,
     val toTime: LocalTime? = null,
-    /** Folders to show; empty means all of them. */
+    /** Folders to show, by [FolderSource.key]; empty means all of them. */
     val folders: Set<String> = emptySet(),
 ) {
   val hasDate: Boolean
@@ -41,7 +42,7 @@ data class Filter(
 }
 
 fun Filter.matches(audio: Audio): Boolean {
-  if (folders.isNotEmpty() && audio.file.folder !in folders) return false
+  if (folders.isNotEmpty() && audio.folderKey !in folders) return false
   val date = audio.dateTime.toLocalDate()
   if (fromDate != null && date < fromDate) return false
   if (toDate != null && date > toDate) return false
@@ -64,7 +65,8 @@ fun List<Audio>.sortedBy(sort: Sort): List<Audio> =
     when (sort) {
       Sort.NEWEST -> sortedByDescending { it.dateTime }
       Sort.OLDEST -> sortedBy { it.dateTime }
-      Sort.NAME -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+      Sort.NAME_AZ -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+      Sort.NAME_ZA -> sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.title })
       Sort.LARGEST -> sortedByDescending { it.file.sizeBytes }
       Sort.LONGEST -> sortedByDescending { it.file.durationMs }
     }

@@ -1,9 +1,7 @@
 package io.github.eternalbuilds.audiorecords.data
 
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.serialization.Serializable
 
@@ -12,10 +10,14 @@ data class AudioFile(
     val id: Long,
     /** The file name, with its extension. */
     val fileName: String,
+    /** The storage, such as `external_primary`, or a memory card's id. */
+    val volume: String,
     /** The folder, relative to the storage root, such as `Recordings/Call/`. */
     val folder: String,
     val sizeBytes: Long,
     val durationMs: Long,
+    /** When the file was added to the phone. */
+    val added: Instant,
     /** When the file was last changed. */
     val modified: Instant,
     val mimeType: String,
@@ -24,48 +26,52 @@ data class AudioFile(
     get() = fileName.substringBeforeLast('.').ifEmpty { fileName }
 }
 
-/** An audio file as the list shows it: its file name read with the folder's patterns. */
+/** An audio file as the list shows it: its name read with one of its folder's patterns. */
 data class Audio(
     val file: AudioFile,
-    /** The visible text fields, or the file name when no pattern matches. */
     val title: String,
-    /** The date and time from the file name, or else when the file was last changed. */
+    /** From the file name, or else from the file. */
     val dateTime: LocalDateTime,
-    /** Whether [dateTime]'s date and time are shown; a pattern can hide them. */
-    val showDate: Boolean,
-    val showTime: Boolean,
-    /** Whether [dateTime] came from the file name rather than from the file. */
-    val fromName: Boolean,
+    /** The [FolderSource.key] of the folder it was picked by. */
+    val folderKey: String,
 )
 
-/** What the user set up for one folder. */
+/** A folder the user added, and the patterns that pick and read its files. */
 @Serializable
-data class FolderSettings(
-    val hidden: Boolean = false,
-    /** Tried in order; the first that matches a file name is used. */
-    val patterns: List<NamePattern> = emptyList(),
-)
+data class FolderSource(
+    /** As in [AudioFile.volume]. */
+    val volume: String = PRIMARY_VOLUME,
+    /** As in [AudioFile.folder]: relative, ending in `/`. */
+    val path: String,
+    /** Tried in order; the first that matches a file name is used. Other files are left out. */
+    val patterns: List<FilePattern> = emptyList(),
+) {
+  fun contains(file: AudioFile) =
+      file.volume.equals(volume, ignoreCase = true) && file.folder.equals(path, ignoreCase = true)
 
-/** Reads [file]'s name with [patterns]. */
-fun describe(file: AudioFile, patterns: List<NamePattern>, zone: ZoneId = ZoneId.systemDefault()): Audio {
-  val fallback = LocalDateTime.ofInstant(file.modified, zone)
-  for (p in patterns) {
+  val key: String
+    get() = "$volume:$path"
+
+  companion object {
+    const val PRIMARY_VOLUME = "external_primary"
+  }
+}
+
+/** Reads [file] with [folder]'s patterns, or returns null when none matches. */
+fun describe(file: AudioFile, folder: FolderSource, zone: ZoneId = ZoneId.systemDefault()): Audio? {
+  for (p in folder.patterns) {
     val compiled = p.compiled ?: continue
     val m = compiled.match(file.baseName) ?: continue
-    val title =
-        m.texts.filter { (label, value) -> label !in p.hidden && value.isNotEmpty() }
-            .joinToString(" · ") { it.second }
-    val date: LocalDate = m.date ?: fallback.toLocalDate()
-    val time: LocalTime = m.time ?: if (m.date != null) LocalTime.MIDNIGHT else fallback.toLocalTime()
-    return Audio(
-        file = file,
-        title = title.ifEmpty { file.baseName },
-        dateTime = LocalDateTime.of(date, time),
-        showDate = m.date == null || Field.DATE !in p.hidden,
-        // A date without a time in the name shows no time, instead of a made-up midnight.
-        showTime = if (m.time != null) Field.TIME !in p.hidden else m.date == null,
-        fromName = m.date != null,
-    )
+    val fromFile =
+        LocalDateTime.ofInstant(if (p.fileTime == FileTime.CREATED) file.added else file.modified, zone)
+    val date = m.date.takeIf { p.useNameTime } ?: fromFile.toLocalDate()
+    val time = m.time.takeIf { p.useNameTime } ?: fromFile.toLocalTime()
+    val dateTime = LocalDateTime.of(date, time)
+    return Audio(file, buildTitle(p.title, m).ifEmpty { file.baseName }, dateTime, folder.key)
   }
-  return Audio(file, file.baseName, fallback, showDate = true, showTime = true, fromName = false)
+  return null
 }
+
+/** The files of [files] that the user's folders and patterns pick, read with them. */
+fun describeAll(files: List<AudioFile>, folders: List<FolderSource>): List<Audio> =
+    files.mapNotNull { f -> folders.firstOrNull { it.contains(f) }?.let { describe(f, it) } }

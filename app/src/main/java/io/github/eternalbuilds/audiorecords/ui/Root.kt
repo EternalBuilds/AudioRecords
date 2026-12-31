@@ -26,12 +26,18 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object SettingsKey : NavKey
 
-@Serializable data object FoldersKey : NavKey
+/** [setup] is the first-run version, with a Done button and the restore options. */
+@Serializable data class FoldersKey(val setup: Boolean = false) : NavKey
 
-@Serializable data class FolderKey(val path: String) : NavKey
+/** A folder, by [io.github.eternalbuilds.audiorecords.data.FolderSource.key]. */
+@Serializable data class FolderKey(val key: String) : NavKey
 
 /** A pattern of a folder; [index] is null for a new one. */
-@Serializable data class PatternKey(val path: String, val index: Int?) : NavKey
+@Serializable data class PatternKey(val key: String, val index: Int?) : NavKey
+
+@Serializable data object BackupKey : NavKey
+
+@Serializable data object AutoExportKey : NavKey
 
 @Composable
 fun AudioRecordsRoot() {
@@ -48,17 +54,38 @@ fun AudioRecordsRoot() {
             listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
         entryProvider =
             entryProvider {
-              entry<LibraryKey> { LibraryScreen(onOpenSettings = { backStack.add(SettingsKey) }) }
-              entry<SettingsKey> { SettingsScreen(onOpenFolders = { backStack.add(FoldersKey) }, onBack = ::pop) }
-              entry<FoldersKey> { FoldersScreen(onOpenFolder = { backStack.add(FolderKey(it)) }, onBack = ::pop) }
-              entry<FolderKey> { key ->
-                FolderScreen(
-                    path = key.path,
-                    onOpenPattern = { backStack.add(PatternKey(key.path, it)) },
+              entry<LibraryKey> {
+                LibraryScreen(
+                    onOpenSettings = { backStack.add(SettingsKey) },
+                    onOpenSetup = { backStack.add(FoldersKey(setup = true)) },
+                    onOpenFolders = { backStack.add(FoldersKey()) },
+                    onOpenBackup = { backStack.add(BackupKey) },
+                )
+              }
+              entry<SettingsKey> {
+                SettingsScreen(
+                    onOpenFolders = { backStack.add(FoldersKey()) },
+                    onOpenBackup = { backStack.add(BackupKey) },
                     onBack = ::pop,
                 )
               }
-              entry<PatternKey> { key -> PatternScreen(path = key.path, index = key.index, onClose = ::pop) }
+              entry<FoldersKey> { key ->
+                FoldersScreen(
+                    setup = key.setup,
+                    onOpenFolder = { backStack.add(FolderKey(it)) },
+                    onBack = ::pop,
+                )
+              }
+              entry<FolderKey> { key ->
+                FolderScreen(
+                    folderKey = key.key,
+                    onOpenPattern = { backStack.add(PatternKey(key.key, it)) },
+                    onBack = ::pop,
+                )
+              }
+              entry<PatternKey> { key -> PatternScreen(folderKey = key.key, index = key.index, onClose = ::pop) }
+              entry<BackupKey> { BackupScreen(onOpenSetup = { backStack.add(AutoExportKey) }, onBack = ::pop) }
+              entry<AutoExportKey> { AutoExportScreen(onBack = ::pop) }
             },
     )
   }

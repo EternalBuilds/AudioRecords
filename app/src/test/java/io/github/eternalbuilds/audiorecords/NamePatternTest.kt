@@ -1,141 +1,183 @@
 package io.github.eternalbuilds.audiorecords
 
+import io.github.eternalbuilds.audiorecords.data.AppSettings
+import io.github.eternalbuilds.audiorecords.data.Audio
 import io.github.eternalbuilds.audiorecords.data.AudioFile
+import io.github.eternalbuilds.audiorecords.data.BackupFormatException
+import io.github.eternalbuilds.audiorecords.data.FilePattern
+import io.github.eternalbuilds.audiorecords.data.FileTime
 import io.github.eternalbuilds.audiorecords.data.Filter
-import io.github.eternalbuilds.audiorecords.data.NamePattern
+import io.github.eternalbuilds.audiorecords.data.FolderSource
+import io.github.eternalbuilds.audiorecords.data.PatternCheck
+import io.github.eternalbuilds.audiorecords.data.PatternError
+import io.github.eternalbuilds.audiorecords.data.Sort
+import io.github.eternalbuilds.audiorecords.data.checkTitle
+import io.github.eternalbuilds.audiorecords.data.compilePattern
+import io.github.eternalbuilds.audiorecords.data.decodeBackup
 import io.github.eternalbuilds.audiorecords.data.describe
+import io.github.eternalbuilds.audiorecords.data.describeAll
+import io.github.eternalbuilds.audiorecords.data.encodeBackup
 import io.github.eternalbuilds.audiorecords.data.matches
-import io.github.eternalbuilds.audiorecords.data.suggestPattern
+import io.github.eternalbuilds.audiorecords.data.sortedBy
+import io.github.eternalbuilds.audiorecords.data.withImport
+import io.github.eternalbuilds.kit.backup.Frequency
+import io.github.eternalbuilds.kit.backup.Schedule
+import io.github.eternalbuilds.kit.backup.nextRun
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NamePatternTest {
-  private val samsung = "Call Recording {Contact}_{date:yyMMdd}_{time:HHmmss}"
+  private val utc = ZoneOffset.UTC
+  private val added = Instant.parse("2026-12-01T08:00:00Z")
+  private val modified = Instant.parse("2026-12-02T09:30:00Z")
 
-  private fun file(name: String, modified: String = "2026-01-02T03:04:05Z") =
-      AudioFile(1, name, "Recordings/Call/", 1000, 60_000, Instant.parse(modified), "audio/mp4")
+  private fun file(name: String, folder: String = "Recordings/Call/", id: Long = name.hashCode().toLong(), size: Long = 100) =
+      AudioFile(id, "$name.m4a", FolderSource.PRIMARY_VOLUME, folder, size, 1000, added, modified, "audio/mp4")
+
+  private val call = FilePattern("Call Recording {name}_{date:yyMMdd}_{time:HHmmss}", "{name}")
+
+  private fun error(text: String) = (compilePattern(text) as? PatternCheck.Error)?.error
 
   @Test
-  fun `samsung call recording is read`() {
-    val m = NamePattern(samsung).compiled!!.match("Call Recording John Smith_261231_143005")!!
-    assertEquals(listOf("Contact" to "John Smith"), m.texts)
+  fun `reads the name, date and time`() {
+    val m = (compilePattern(call.pattern) as PatternCheck.Ok).compiled.match("Call Recording John Smith_261231_143005")!!
+    assertEquals("John Smith", m.values["name"])
     assertEquals(LocalDate.of(2026, 12, 31), m.date)
     assertEquals(LocalTime.of(14, 30, 5), m.time)
   }
 
   @Test
-  fun `names with underscores still match`() {
-    val m = NamePattern(samsung).compiled!!.match("Call Recording A_B_261231_143005")!!
-    assertEquals("A_B", m.texts.single().second)
+  fun `the title is built from several variables`() {
+    val p = FilePattern("{who}-{topic}_{date:yyyy-MM-dd}", "{topic} with {who}")
+    val a = describe(file("Anna-Budget_2026-12-30"), FolderSource(path = "Recordings/Call/", patterns = listOf(p)), utc)!!
+    assertEquals("Budget with Anna", a.title)
+    // No time in the name: it comes from the file's creation time.
+    assertEquals(LocalDateTime.of(2026, 12, 30, 8, 0), a.dateTime)
   }
 
   @Test
-  fun `a wrong date does not match`() {
-    assertNull(NamePattern(samsung).compiled!!.match("Call Recording John_261341_143005"))
-    assertNull(NamePattern(samsung).compiled!!.match("Voice 001"))
+  fun `without a date in the name, created or modified time is used`() {
+    val folder = { t: FileTime -> FolderSource(path = "Recordings/Call/", patterns = listOf(FilePattern("Voice {n}", "{n}", t))) }
+    assertEquals(LocalDateTime.of(2026, 12, 1, 8, 0), describe(file("Voice 001"), folder(FileTime.CREATED), utc)!!.dateTime)
+    assertEquals(LocalDateTime.of(2026, 12, 2, 9, 30), describe(file("Voice 001"), folder(FileTime.MODIFIED), utc)!!.dateTime)
   }
 
   @Test
-  fun `12 hour times with am and pm`() {
-    val m = NamePattern("{Name} {date:dd-MM-yyyy} {time:hh.mm a}").compiled!!.match("Lecture 05-03-2026 02.15 pm")!!
-    assertEquals(LocalTime.of(14, 15), m.time)
-    assertEquals(LocalDate.of(2026, 3, 5), m.date)
+  fun `only files that fit a pattern in an added folder are shown`() {
+    val folders = listOf(FolderSource(path = "Recordings/Call/", patterns = listOf(call)))
+    val files =
+        listOf(
+            file("Call Recording Mom_261230_201500"),
+            file("Something else"),
+            file("Call Recording Dad_261230_201500", folder = "Music/"),
+        )
+    val shown = describeAll(files, folders)
+    assertEquals(listOf("Mom"), shown.map { it.title })
   }
 
   @Test
-  fun `mistakes do not compile`() {
-    for (bad in listOf("", "{}", "{date:}", "{date:qq}", "{Name", "{Name}{Name}", "{date:yy}{date:MM}", "{time:yyyy}", "plain text"))
-        assertNull(bad, NamePattern(bad).compiled)
+  fun `a folder without patterns shows nothing`() {
+    assertTrue(describeAll(listOf(file("Anything")), listOf(FolderSource(path = "Recordings/Call/"))).isEmpty())
   }
 
   @Test
-  fun `skip fields are not shown`() {
-    val a = describe(file("REC_0042_Meeting.m4a"), listOf(NamePattern("REC_{*}_{Subject}")))
-    assertEquals("Meeting", a.title)
+  fun `mistakes are named`() {
+    assertEquals(PatternError.EMPTY, error(" "))
+    assertEquals(PatternError.BRACES, error("{name"))
+    assertEquals(PatternError.EMPTY_PART, error("a {} b"))
+    assertEquals(PatternError.BAD_NAME, error("{1abc}"))
+    assertEquals(PatternError.TWO_DATES, error("{date:yyMMdd}{date:dd}"))
+    assertEquals(PatternError.SAME_NAME, error("{a}_{A}"))
+    assertEquals(PatternError.BAD_DATE, error("{date:HHmm}"))
+    assertEquals(PatternError.BAD_TIME, error("{time:yyyy}"))
   }
 
   @Test
-  fun `hidden fields are left out of the title`() {
-    val p = NamePattern("{Who} - {Topic} {date:yyyyMMdd}", hidden = setOf("Topic"))
-    val a = describe(file("Anna - Budget 20261230.mp3"), listOf(p))
-    assertEquals("Anna", a.title)
-    assertEquals(LocalDateTime.of(2026, 12, 30, 0, 0), a.dateTime)
-    assertTrue(a.showDate)
-    assertFalse("no time in the name", a.showTime)
+  fun `the title must use known variables`() {
+    val c = (compilePattern("{a}_{b}") as PatternCheck.Ok).compiled
+    assertNull(checkTitle("{a} - {b}", c))
+    assertEquals(PatternError.TITLE_EMPTY, checkTitle(" ", c))
+    assertEquals(PatternError.TITLE_UNKNOWN, checkTitle("{c}", c))
+    assertNull(FilePattern("{a}_{b}", "{c}").compiled)
+    assertNotNull(FilePattern("{a}_{b}", "{b}").compiled)
   }
 
   @Test
-  fun `the first matching pattern wins and no match falls back to the file`() {
-    val patterns = listOf(NamePattern("Voice {date:yyyyMMdd}"), NamePattern(samsung))
-    assertEquals("John", describe(file("Call Recording John_261231_143005.m4a"), patterns).title)
-    val plain = describe(file("Song.mp3"), patterns, ZoneOffset.UTC)
-    assertEquals("Song", plain.title)
-    assertEquals(LocalDateTime.of(2026, 1, 2, 3, 4, 5), plain.dateTime)
-    assertFalse(plain.fromName)
+  fun `date formats in any order and case`() {
+    fun date(format: String, name: String) =
+        (compilePattern("{n}_{date:$format}") as PatternCheck.Ok).compiled.match("x_$name")?.date
+    val d = LocalDate.of(2026, 12, 31)
+    assertEquals(d, date("yyyy-MM-dd", "2026-12-31"))
+    assertEquals(d, date("yyMMdd", "261231"))
+    assertEquals(d, date("yyyyMMdd", "20261231"))
+    assertEquals(d, date("dd.MM.yyyy", "31.12.2026"))
+    // Lower-case mm would be minutes and YYYY the week year (2027 for this day); here both mean
+    // what they must in a date.
+    assertEquals(d, date("yyyy-mm-dd", "2026-12-31"))
+    assertEquals(d, date("YYYY-MM-DD", "2026-12-31"))
+    val t = (compilePattern("{n}_{time:HH-MM-SS}") as PatternCheck.Ok).compiled.match("x_14-30-05")?.time
+    assertEquals(LocalTime.of(14, 30, 5), t)
   }
 
   @Test
-  fun `a hidden date is still used for sorting and filtering`() {
-    val p = NamePattern(samsung, hidden = setOf("date", "time"))
-    val a = describe(file("Call Recording John_261231_143005.m4a"), listOf(p))
-    assertFalse(a.showDate)
-    assertFalse(a.showTime)
-    assertTrue(Filter(fromDate = LocalDate.of(2026, 12, 31)).matches(a))
-    assertFalse(Filter(toDate = LocalDate.of(2026, 12, 30)).matches(a))
+  fun `the name's date and time can be ignored`() {
+    val p = call.copy(useNameTime = false, fileTime = FileTime.MODIFIED)
+    val a = describe(file("Call Recording Mom_261230_201500"), FolderSource(path = "Recordings/Call/", patterns = listOf(p)), utc)!!
+    assertEquals(LocalDateTime.of(2026, 12, 2, 9, 30), a.dateTime)
   }
 
   @Test
-  fun `suggestions find dates, times and a shared prefix`() {
-    assertEquals("{Name}_{date:yyMMdd}_{time:HHmmss}", suggestPattern("Call Recording John_261231_143005"))
-    assertEquals("{Name} {date:yyyy-MM-dd} {time:HH-mm-ss}", suggestPattern("Meeting 2026-12-31 09-15-00"))
-    assertEquals("{Name}", suggestPattern("My song"))
-    assertEquals(
-        "Call Recording {Name}_{date:yyMMdd}_{time:HHmmss}",
-        suggestPattern(listOf("Call Recording John_261231_143005", "Call Recording Anna_261230_090000")))
-    // Every suggestion compiles and matches its own name.
-    for (n in listOf("Voice 20261231 1015", "REC_20261231_101500_x", "a_261231")) {
-      val p = suggestPattern(n)
-      assertNotNull("$n -> $p", NamePattern(p).compiled?.match(n))
-    }
+  fun `AM and PM times are read`() {
+    val c = (compilePattern("{n} {time:hh-mm a}") as PatternCheck.Ok).compiled
+    assertEquals(LocalTime.of(21, 5), c.match("Memo 09-05 pm")!!.time)
   }
-}
 
-class FilterTest {
-  private fun audio(title: String, at: LocalDateTime, folder: String = "Music/") =
-      describe(
-          AudioFile(1, "$title.mp3", folder, 1, 1, at.toInstant(ZoneOffset.UTC), "audio/mpeg"),
-          emptyList(),
-          ZoneOffset.UTC)
-
-  private val evening = audio("Evening Talk", LocalDateTime.of(2026, 12, 30, 21, 30))
+  private fun audio(title: String, size: Long = 1) =
+      Audio(file(title, size = size), title, LocalDateTime.of(2026, 12, 31, 10, 0), "external_primary:Recordings/Call/")
 
   @Test
-  fun `text matches every word in any order, ignoring case`() {
-    assertTrue(Filter(text = "talk EVEN").matches(evening))
-    assertFalse(Filter(text = "talk morning").matches(evening))
+  fun `names sort A to Z and Z to A`() {
+    val list = listOf(audio("bravo"), audio("Alpha"), audio("charlie"))
+    assertEquals(listOf("Alpha", "bravo", "charlie"), list.sortedBy(Sort.NAME_AZ).map { it.title })
+    assertEquals(listOf("charlie", "bravo", "Alpha"), list.sortedBy(Sort.NAME_ZA).map { it.title })
   }
 
   @Test
-  fun `time ranges can go past midnight`() {
-    assertTrue(Filter(fromTime = LocalTime.of(21, 0), toTime = LocalTime.of(22, 0)).matches(evening))
-    assertTrue(Filter(fromTime = LocalTime.of(20, 0), toTime = LocalTime.of(6, 0)).matches(evening))
-    assertFalse(Filter(fromTime = LocalTime.of(6, 0), toTime = LocalTime.of(20, 0)).matches(evening))
+  fun `the folder filter uses the folder key`() {
+    val a = audio("x")
+    assertTrue(Filter(folders = setOf("external_primary:Recordings/Call/")).matches(a))
+    assertTrue(!Filter(folders = setOf("external_primary:Music/")).matches(a))
   }
 
   @Test
-  fun `dates and folders`() {
-    assertTrue(Filter(fromDate = LocalDate.of(2026, 12, 30), toDate = LocalDate.of(2026, 12, 30)).matches(evening))
-    assertFalse(Filter(fromDate = LocalDate.of(2026, 12, 31)).matches(evening))
-    assertFalse(Filter(folders = setOf("Recordings/")).matches(evening))
-    assertTrue(Filter(folders = setOf("Music/")).matches(evening))
+  fun `a backup round-trips the folders and sort`() {
+    val settings = AppSettings(folders = listOf(FolderSource(path = "Recordings/Call/", patterns = listOf(call))), sort = Sort.NAME_ZA)
+    val back = AppSettings().withImport(decodeBackup(encodeBackup(settings)))
+    assertEquals(settings.folders, back.folders)
+    assertEquals(Sort.NAME_ZA, back.sort)
+    assertTrue(back.onboarded)
+  }
+
+  @Test(expected = BackupFormatException::class)
+  fun `other files are not imported`() {
+    decodeBackup("""{"app":"something.else","folders":[]}""")
+  }
+
+  @Test
+  fun `the next export follows the schedule`() {
+    val now = ZonedDateTime.of(2026, 12, 31, 18, 0, 0, 0, utc)
+    assertEquals(now.withHour(2).plusDays(1), nextRun(now, Schedule(Frequency.DAILY, 2, 0)))
+    // 31 Dec 2026 is a Thursday; the next Sunday is 3 Jan.
+    assertEquals(ZonedDateTime.of(2027, 1, 3, 2, 0, 0, 0, utc), nextRun(now, Schedule(Frequency.WEEKLY, 2, 0, dayOfWeek = 7)))
+    assertEquals(ZonedDateTime.of(2027, 1, 1, 2, 0, 0, 0, utc), nextRun(now, Schedule(Frequency.MONTHLY, 2, 0, dayOfMonth = 1)))
   }
 }

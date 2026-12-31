@@ -43,11 +43,14 @@ interface AudioRepository {
 /** Everything the user set up. */
 @Serializable
 data class AppSettings(
-    /** By folder, as in [AudioFile.folder]. */
-    val folders: Map<String, FolderSettings> = emptyMap(),
+    /** The folders to show audio from. None at first: the user adds each one. */
+    val folders: List<FolderSource> = emptyList(),
     val sort: Sort = Sort.NEWEST,
+    /** False until the first-run folder setup has been shown. */
+    val onboarded: Boolean = false,
+    val autoExport: AutoExport = AutoExport(),
 ) {
-  fun folder(path: String) = folders[path] ?: FolderSettings()
+  fun folder(key: String) = folders.firstOrNull { it.key == key }
 }
 
 interface SettingsRepository {
@@ -100,6 +103,8 @@ class MediaStoreAudioRepository(private val context: Context) : AudioRepository 
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATE_MODIFIED,
             MediaStore.Audio.Media.MIME_TYPE,
+            MediaStore.Audio.Media.VOLUME_NAME,
+            MediaStore.Audio.Media.DATE_ADDED,
         )
     val out = mutableListOf<AudioFile>()
     // Without the permission, MediaStore only returns this app's own files: none.
@@ -116,9 +121,11 @@ class MediaStoreAudioRepository(private val context: Context) : AudioRepository 
             AudioFile(
                 id = c.getLong(0),
                 fileName = name,
+                volume = c.getString(7) ?: FolderSource.PRIMARY_VOLUME,
                 folder = c.getString(2) ?: "",
                 sizeBytes = c.getLong(3),
                 durationMs = c.getLong(4),
+                added = Instant.ofEpochSecond(c.getLong(8)),
                 modified = Instant.ofEpochSecond(c.getLong(5)),
                 mimeType = c.getString(6) ?: "audio/*",
             )
@@ -132,7 +139,8 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("s
 
 class DataStoreSettingsRepository(context: Context) : SettingsRepository {
   private val store = context.applicationContext.dataStore
-  private val key = stringPreferencesKey("settings")
+  // "config" rather than the first build's "settings", whose folders had another shape.
+  private val key = stringPreferencesKey("config")
   private val json = Json { ignoreUnknownKeys = true }
 
   override val settings: Flow<AppSettings> =

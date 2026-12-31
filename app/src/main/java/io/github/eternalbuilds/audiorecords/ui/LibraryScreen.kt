@@ -91,6 +91,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -118,6 +119,9 @@ import io.github.eternalbuilds.audiorecords.R
 import io.github.eternalbuilds.audiorecords.data.Audio
 import io.github.eternalbuilds.audiorecords.data.Filter
 import io.github.eternalbuilds.audiorecords.data.Sort
+import io.github.eternalbuilds.kit.ui.Banner
+import io.github.eternalbuilds.kit.ui.BannerTone
+import io.github.eternalbuilds.kit.ui.FastScroller
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -138,11 +142,17 @@ private fun hasStorage(context: Context) =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(onOpenSettings: () -> Unit) {
+fun LibraryScreen(
+    onOpenSettings: () -> Unit,
+    onOpenSetup: () -> Unit,
+    onOpenFolders: () -> Unit,
+    onOpenBackup: () -> Unit,
+) {
   val context = LocalContext.current
   val res = LocalResources.current
   val vm = appViewModel { LibraryViewModel(it.audio, it.settings) }
   val state by vm.state.collectAsStateWithLifecycle()
+  val currentFilter by vm.currentFilter.collectAsStateWithLifecycle()
   val snackbar = LocalSnackbar.current
   val scope = rememberCoroutineScope()
   fun message(text: String) {
@@ -158,6 +168,14 @@ fun LibraryScreen(onOpenSettings: () -> Unit) {
         granted = hasStorage(context)
         if (granted) vm.refresh()
       }
+  // The first time, once audio can be read, the folder setup opens: nothing is shown until the
+  // user adds folders and patterns, or restores them from a backup.
+  LaunchedEffect(granted, state.loaded, state.onboarded) {
+    if (granted && state.loaded && !state.onboarded) {
+      vm.setOnboarded()
+      onOpenSetup()
+    }
+  }
   LifecycleResumeEffect(Unit) {
     val now = hasStorage(context)
     if (now != granted) {
@@ -170,7 +188,7 @@ fun LibraryScreen(onOpenSettings: () -> Unit) {
   // Deleting: Android 11 and later ask through a system dialog.
   var confirmDelete by rememberSaveable { mutableStateOf(false) }
   // Counted when the request starts: the list updates before the result comes back.
-  var deleting by rememberSaveable { mutableStateOf(0) }
+  var deleting by rememberSaveable { mutableIntStateOf(0) }
   val deleteLauncher =
       rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -301,12 +319,23 @@ fun LibraryScreen(onOpenSettings: () -> Unit) {
         if (!state.selecting) {
           Filters(
               state = state,
+              f = currentFilter,
               onFilter = vm::setFilter,
               onClear = vm::clearFilters,
               onSort = vm::setSort,
           )
         }
-        AudioList(state = state, onPlay = ::play, onToggle = vm::toggle)
+        if (state.autoExportFailed && !state.selecting) {
+          Banner(
+              BannerTone.ERROR,
+              stringResource(R.string.auto_export_failed),
+              stringResource(R.string.auto_export_failed_text),
+              Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+              action = stringResource(R.string.fix),
+              onAction = onOpenBackup,
+          )
+        }
+        AudioList(state = state, onPlay = ::play, onToggle = vm::toggle, onOpenFolders = onOpenFolders)
       }
     }
   }
@@ -359,12 +388,12 @@ private fun PermissionNeeded(modifier: Modifier, denied: Boolean, onAllow: () ->
 @Composable
 private fun Filters(
     state: LibraryViewModel.UiState,
+    f: Filter,
     onFilter: ((Filter) -> Filter) -> Unit,
     onClear: () -> Unit,
     onSort: (Sort) -> Unit,
 ) {
   val context = LocalContext.current
-  val f = state.filter
   var pickDates by rememberSaveable { mutableStateOf(false) }
   var sortMenu by remember { mutableStateOf(false) }
   var folderMenu by remember { mutableStateOf(false) }
@@ -415,7 +444,7 @@ private fun Filters(
                 Text(
                     when (f.folders.size) {
                       0 -> stringResource(R.string.filter_folders)
-                      1 -> folderName(f.folders.first())
+                      1 -> folderName(f.folders.first().substringAfter(':'))
                       else -> pluralStringResource(R.plurals.folders, f.folders.size, f.folders.size)
                     })
               },
@@ -424,16 +453,16 @@ private fun Filters(
           )
           DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
             for (folder in state.folders) {
-              val on = folder.path in f.folders
+              val on = folder.key in f.folders
               DropdownMenuItem(
                   text = {
                     Column {
                       Text(folderName(folder.path))
-                      Text(folder.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      Text(folderPath(folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                   },
                   leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
-                  onClick = { onFilter { it.copy(folders = if (on) it.folders - folder.path else it.folders + folder.path) } },
+                  onClick = { onFilter { it.copy(folders = if (on) it.folders - folder.key else it.folders + folder.key) } },
               )
             }
           }
@@ -544,24 +573,42 @@ private fun sortLabel(s: Sort) =
     when (s) {
       Sort.NEWEST -> R.string.sort_newest
       Sort.OLDEST -> R.string.sort_oldest
-      Sort.NAME -> R.string.sort_name
+      Sort.NAME_AZ -> R.string.sort_name_az
+      Sort.NAME_ZA -> R.string.sort_name_za
       Sort.LARGEST -> R.string.sort_largest
       Sort.LONGEST -> R.string.sort_longest
     }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AudioList(state: LibraryViewModel.UiState, onPlay: (Audio) -> Unit, onToggle: (Long) -> Unit) {
+private fun AudioList(
+    state: LibraryViewModel.UiState,
+    onPlay: (Audio) -> Unit,
+    onToggle: (Long) -> Unit,
+    onOpenFolders: () -> Unit,
+) {
   val context = LocalContext.current
+  val res = LocalResources.current
   if (state.loaded && state.audios.isEmpty()) {
+    val noFolders = state.folders.isEmpty()
     Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-      Icon(Icons.Default.GraphicEq, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline)
+      Icon(if (noFolders) Icons.Default.Folder else Icons.Default.GraphicEq, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline)
       Spacer(Modifier.height(16.dp))
       Text(
-          stringResource(if (state.filter.isEmpty) R.string.no_audio else R.string.no_match),
+          stringResource(
+              when {
+                noFolders -> R.string.no_folders
+                state.filter.isEmpty -> R.string.no_audio
+                else -> R.string.no_match
+              }),
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center,
       )
+      if (state.filter.isEmpty) {
+        Spacer(Modifier.height(16.dp))
+        FilledTonalButton(onClick = onOpenFolders) { Text(stringResource(if (noFolders) R.string.add_folder else R.string.folders_title)) }
+      }
     }
     return
   }
@@ -569,11 +616,39 @@ private fun AudioList(state: LibraryViewModel.UiState, onPlay: (Audio) -> Unit, 
   val byDay = state.sort == Sort.NEWEST || state.sort == Sort.OLDEST
   val today = remember { LocalDate.now() }
   val list = rememberLazyListState()
+  val groups = remember(state.audios, byDay) { if (byDay) state.audios.groupBy { it.dateTime.toLocalDate() } else emptyMap() }
+  // The fast scroller's label for each list position, headers included: what the list is
+  // sorted by, so dragging shows the dates, letters, sizes or lengths going past.
+  // Only an index per list position is kept, and the one label shown is made when needed, so
+  // a list of thousands costs no formatting up front.
+  val positions =
+      remember(state.audios, groups) {
+        if (!byDay) null
+        else {
+          val out = IntArray(state.audios.size + groups.size)
+          var at = 0
+          var i = 0
+          for ((_, audios) in groups) {
+            out[at++] = i // the header shows its first audio's day
+            repeat(audios.size) { out[at++] = i++ }
+          }
+          out
+        }
+      }
+  fun label(position: Int): String? {
+    val a = state.audios.getOrNull(positions?.getOrNull(position) ?: position) ?: return null
+    return when (state.sort) {
+      Sort.NEWEST, Sort.OLDEST -> formatShortDay(res, a.dateTime.toLocalDate(), today)
+      Sort.NAME_AZ, Sort.NAME_ZA -> a.title.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#"
+      Sort.LARGEST -> formatSize(context, a.file.sizeBytes)
+      Sort.LONGEST -> formatDuration(a.file.durationMs)
+    }
+  }
+  Box(Modifier.fillMaxSize()) {
   LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
     if (byDay) {
-      val groups = state.audios.groupBy { it.dateTime.toLocalDate() }
       for ((day, audios) in groups) {
-        stickyHeader(key = "day-$day") {
+        stickyHeader(key = "day-$day", contentType = "day") {
           Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
               Text(formatDay(LocalResources.current, day, today), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -586,11 +661,13 @@ private fun AudioList(state: LibraryViewModel.UiState, onPlay: (Audio) -> Unit, 
             }
           }
         }
-        items(audios, key = { it.file.id }) { a -> AudioRow(a, a.file.id in state.selected, state.selecting, showDay = false, onPlay, onToggle) }
+        items(audios, key = { it.file.id }, contentType = { "audio" }) { a -> AudioRow(a, a.file.id in state.selected, state.selecting, showDay = false, onPlay, onToggle) }
       }
     } else {
-      items(state.audios, key = { it.file.id }) { a -> AudioRow(a, a.file.id in state.selected, state.selecting, showDay = true, onPlay, onToggle) }
+      items(state.audios, key = { it.file.id }, contentType = { "audio" }) { a -> AudioRow(a, a.file.id in state.selected, state.selecting, showDay = true, onPlay, onToggle) }
     }
+  }
+  FastScroller(list, ::label, Modifier.align(Alignment.TopEnd))
   }
 }
 
@@ -606,9 +683,8 @@ private fun AudioRow(
   val context = LocalContext.current
   val haptics = LocalHapticFeedback.current
   val details = buildList {
-    if (showDay && audio.showDate) add(formatDate(audio.dateTime.toLocalDate()))
-    if (audio.showTime) add(formatTime(context, audio.dateTime.toLocalTime()))
-    add(folderName(audio.file.folder))
+    if (showDay) add(formatDate(audio.dateTime.toLocalDate()))
+    add(formatTime(context, audio.dateTime.toLocalTime()))
   }
   ListItem(
       modifier =

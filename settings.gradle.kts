@@ -17,3 +17,5 @@ dependencyResolutionManagement {
 rootProject.name = "AudioRecords"
 
 include(":app")
+// Shared with the other EternalBuilds apps.
+include(":kit")
