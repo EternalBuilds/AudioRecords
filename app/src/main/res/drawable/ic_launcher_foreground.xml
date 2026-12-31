@@ -13,4 +13,8 @@
         <path android:pathData="M68,44L68,64" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FF5B3CE0" />
         <path android:pathData="M75,48L75,60" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FF5B3CE0" />
     </group>
+    <!-- A red recording dot, radius 4. Its right edge lines up with the last bar's (75 + 2.25)
+         and its top with the tallest bar's (32 - 2.25), so it sits at 73.25, 33.75. -->
+    <path android:fillColor="#FFE53935"
+        android:pathData="M73.25,33.75m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
 </vector>

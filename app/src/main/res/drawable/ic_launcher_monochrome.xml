@@ -13,4 +13,7 @@
         <path android:pathData="M68,44L68,64" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
         <path android:pathData="M75,48L75,60" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
     </group>
+    <!-- The recording dot; themed icons draw it in the same tint as the bars. -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M73.25,33.75m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
 </vector>
