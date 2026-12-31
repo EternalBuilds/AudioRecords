@@ -1,0 +1,192 @@
+# Builds, signs and publishes an AudioRecords release when a version tag is pushed.
+#
+#   1. Set versionCode and versionName in app/build.gradle.kts and write
+#      metadata/en-US/changelogs/<versionCode>.txt (the release highlights).
+#   2. Commit, then push a tag that matches the version name:
+#        git tag -s v1.0.0 -m "AudioRecords 1.0.0" && git push origin v1.0.0
+#   3. Approve the run in the "Release" environment.
+#
+# The workflow checks the version, runs the tests, signs the APK with the release key,
+# refuses to publish an APK with any other certificate, signs SHA256SUMS with the PGP
+# signing key, creates the GitHub release and asks the EternalBuilds F-Droid repository to
+# add it.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # SHA-256 of the AudioRecords release signing certificate (CN=AudioRecords).
+  CERT_SHA256: 426c436052e0f7168483de7ed9c63b0e2bb9a87c2f5a08974702fa694e0b6296
+  APP_ID: io.github.eternalbuilds.audiorecords
+  # PGP signing subkey of the EternalBuilds release key, named "SMS2Email+ Releases"
+  # (primary F1EA6CC52D1437B8CBF1CA66104F74A797BB8C84), shared by all EternalBuilds apps.
+  PGP_SIGNING_SUBKEY: D646BA8D05A8B060
+
+jobs:
+  check:
+    name: Check the version
+    if: github.repository == 'EternalBuilds/AudioRecords'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Tag, version and changelog must match
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          CODE=$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' app/build.gradle.kts)
+          echo "Tag $TAG, versionName $VERSION, versionCode $CODE"
+          [ "$TAG" = "v$VERSION" ] || { echo "::error::Tag $TAG does not match versionName $VERSION"; exit 1; }
+          [ -s "metadata/en-US/changelogs/$CODE.txt" ] || { echo "::error::Missing metadata/en-US/changelogs/$CODE.txt"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::The tagged commit is not on main"; exit 1; }
+          LATEST=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -n "$LATEST" ]; then
+            git fetch -q origin "refs/tags/$LATEST:refs/tags/$LATEST"
+            PREV=$(git show "$LATEST:app/build.gradle.kts" | sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p')
+            [ "$CODE" -gt "$PREV" ] || { echo "::error::versionCode $CODE is not higher than $PREV in $LATEST"; exit 1; }
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Build, sign and publish
+    needs: check
+    runs-on: ubuntu-latest
+    # Holds the signing secrets, only for v* tags, and waits for approval.
+    environment: Release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The shared EternalBuilds code, at kit/.
+          submodules: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: "25.0.5+100000002.0.LTS"
+          distribution: temurin
+          # No build cache here: the signing job builds from a clean state.
+
+      - name: Unit tests and lint
+        run: ./gradlew check
+
+      - name: Build the signed release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          AUDIORECORDS_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          AUDIORECORDS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          umask 077
+          export AUDIORECORDS_STORE_FILE="$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$AUDIORECORDS_STORE_FILE"
+          ./gradlew :app:assembleRelease
+          rm -f "$AUDIORECORDS_STORE_FILE"
+
+      - name: Check the APK
+        id: apk
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          CODE: ${{ needs.check.outputs.code }}
+        run: |
+          BT=$(dirname "$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)")
+          APK=$(ls app/build/outputs/apk/release/*.apk)
+          [ "$(echo "$APK" | wc -l)" = 1 ] || { echo "::error::Expected exactly one APK"; exit 1; }
+          "$BT/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          CERT=$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | sort -u)
+          [ "$CERT" = "$CERT_SHA256" ] || { echo "::error::APK is not signed with the AudioRecords release key"; exit 1; }
+          BADGING=$("$BT/aapt2" dump badging "$APK" | head -1)
+          echo "$BADGING"
+          grep -q "^package: name='$APP_ID' versionCode='$CODE' versionName='$VERSION'" <<< "$BADGING" \
+            || { echo "::error::APK has the wrong app ID or version"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/out"
+          NAME="AudioRecords-v$VERSION.apk"
+          cp "$APK" "$RUNNER_TEMP/out/$NAME"
+          (cd "$RUNNER_TEMP/out" && sha256sum "$NAME" > SHA256SUMS && cat SHA256SUMS)
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Sign SHA256SUMS with PGP
+        env:
+          PGP_SIGNING_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+          PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
+        run: |
+          umask 077
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+          printf '%s\n' "$PGP_SIGNING_KEY" | gpg --batch --quiet --import
+          printf '%s' "$PGP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --local-user "$PGP_SIGNING_SUBKEY!" --armor --detach-sign \
+            --output "$RUNNER_TEMP/out/SHA256SUMS.asc" "$RUNNER_TEMP/out/SHA256SUMS"
+          rm -rf "$GNUPGHOME"
+          # Check the signature against the public key published in this repo.
+          gpg --dearmor < docs/release-key.asc > "$RUNNER_TEMP/release-key.gpg"
+          gpgv --keyring "$RUNNER_TEMP/release-key.gpg" "$RUNNER_TEMP/out/SHA256SUMS.asc" "$RUNNER_TEMP/out/SHA256SUMS"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: ${{ runner.temp }}/out/${{ steps.apk.outputs.name }}
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check.outputs.version }}
+          CODE: ${{ needs.check.outputs.code }}
+          NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          FP=$(echo "$CERT_SHA256" | tr a-f A-F | sed 's/../&:/g; s/:$//')
+          {
+            echo "### What's new"
+            echo
+            sed 's/^\* /- /' "metadata/en-US/changelogs/$CODE.txt"
+            echo
+            echo "### Install"
+            echo
+            echo "Download \`$NAME\` below, or add the [EternalBuilds F-Droid repository](https://github.com/EternalBuilds/fdroid). It needs Android 10 or later."
+            echo
+            echo "### Verify"
+            echo
+            echo "The APK is signed with this certificate (SHA-256):"
+            echo
+            echo '```'
+            echo "$FP"
+            echo '```'
+            echo
+            echo "Check it with \`apksigner verify --print-certs $NAME\`, and the file with \`shasum -a 256 -c SHA256SUMS\`."
+            echo
+            echo "\`SHA256SUMS.asc\` is signed with the EternalBuilds release PGP key \`F1EA 6CC5 2D14 37B8 CBF1 CA66 104F 74A7 97BB 8C84\` ([public key](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/release-key.asc)). Check it with \`gpg --verify SHA256SUMS.asc SHA256SUMS\`. The build provenance can be checked with \`gh attestation verify $NAME --repo $GITHUB_REPOSITORY\`."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "$RUNNER_TEMP/out/$NAME" "$RUNNER_TEMP/out/SHA256SUMS" "$RUNNER_TEMP/out/SHA256SUMS.asc" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "AudioRecords $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+      # A release created with the workflow token does not start other workflows, so the
+      # F-Droid repository is asked directly here instead of through fdroid.yml.
+      - name: Add it to the F-Droid repository
+        env:
+          GH_TOKEN: ${{ secrets.FDROID_DISPATCH_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY_OWNER/fdroid" -f app=AudioRecords -f tag="$TAG"
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/gnupg"

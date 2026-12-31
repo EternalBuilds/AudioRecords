@@ -33,6 +33,62 @@ lightweight audio app with the same aim: make your recordings easy to find, shar
 
 Android 10 or later.
 
+<p align="center">
+  <img src="metadata/en-US/images/phoneScreenshots/1_home_light.png" width="200" alt="The list of recordings, grouped by day">
+  <img src="metadata/en-US/images/phoneScreenshots/2_select_share_delete.png" width="200" alt="Three recordings selected, with their total size, Share and Delete">
+  <img src="metadata/en-US/images/phoneScreenshots/6_file_pattern_preview.png" width="200" alt="A file pattern with its preview">
+</p>
+
+## Download
+
+<p align="center">
+  <a href="https://eternalbuilds.github.io/fdroid/repo/"><img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="80" align="center" /></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/EternalBuilds/AudioRecords"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80" align="center" /></a>
+</p>
+
+### F-Droid
+
+AudioRecords is in the EternalBuilds F-Droid repository, so updates arrive as soon as they're released. In F-Droid, Droid-ify or Neo Store, open **Repositories**, tap **+**, and scan the QR code or paste the link.
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/images/fdroid-repo-qr.png" alt="QR code for the EternalBuilds F-Droid repository" width="180" /></td>
+    <td>
+      <strong>Repository</strong><br />
+      <a href="https://eternalbuilds.github.io/fdroid/repo?fingerprint=40266435d93dcc5a08178034f78dc7554aebb77d9beddb9a6391e3ac6c272e9c"><code>https://eternalbuilds.github.io/fdroid/repo</code></a><br /><br />
+      <strong>Fingerprint (SHA-256)</strong><br />
+      <code>40266435D93DCC5A08178034F78DC7554AEBB77D9BEDDB9A6391E3AC6C272E9C</code>
+    </td>
+  </tr>
+</table>
+
+On your phone, opening the repository link adds it directly.
+
+### Obtainium or GitHub
+
+[Obtainium](https://github.com/ImranR98/Obtainium) installs and updates AudioRecords straight from the GitHub releases. You can also download the APK from the [latest release](https://github.com/EternalBuilds/AudioRecords/releases/latest) yourself.
+
+## Verify a download
+
+Official AudioRecords APKs are signed with this certificate (SHA-256):
+
+```
+42:6C:43:60:52:E0:F7:16:84:83:DE:7E:D9:C6:3B:0E:2B:B9:A8:7C:2F:5A:08:97:47:02:FA:69:4E:0B:62:96
+```
+
+Check an APK with `apksigner verify --print-certs AudioRecords-*.apk`, and a download with `shasum -a 256 -c SHA256SUMS` from the release. An APK signed with any other certificate is not from this project.
+
+`SHA256SUMS` and the release tags are also signed with the EternalBuilds release PGP key, named "SMS2Email+ Releases" ([public key](docs/release-key.asc)):
+
+```
+F1EA 6CC5 2D14 37B8 CBF1  CA66 104F 74A7 97BB 8C84
+```
+
+```bash
+gpg --import docs/release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+```
+
 ## Build it yourself
 
 ```sh

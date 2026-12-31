@@ -138,8 +138,8 @@
     <string name="file_modified">Last modified</string>
     <string name="preview">Preview</string>
     <plurals name="preview_count">
-        <item quantity="one">Fits %1$d of %2$d file in this folder. Above are the newest that fit.</item>
-        <item quantity="other">Fits %1$d of %2$d files in this folder. Above are the newest that fit.</item>
+        <item quantity="one">Fits %1$d of %2$d file in this folder. Above are examples that fit.</item>
+        <item quantity="other">Fits %1$d of %2$d files in this folder. Above are examples that fit.</item>
     </plurals>
     <string name="err_empty">Write a file pattern.</string>
     <string name="err_braces">Each { needs a matching }.</string>
