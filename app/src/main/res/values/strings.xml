@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Audio Records</string>
+    <string name="app_name" translatable="false">AudioRecords</string>
 
     <!-- Library -->
     <string name="settings">Settings</string>
@@ -62,12 +62,12 @@
 
     <!-- Permission -->
     <string name="permission_title">See your audio</string>
-    <string name="permission_text">Audio Records needs access to the audio files on this phone to list them. They\'ll stay on your phone.</string>
+    <string name="permission_text">AudioRecords needs access to the audio files on this phone to list them. They\'ll stay on your phone.</string>
     <string name="permission_denied">Access was refused. Allow it in this app\'s settings, under Permissions.</string>
     <string name="allow_access">Allow access</string>
 
     <!-- Settings -->
-    <string name="source_url" translatable="false">https://github.com/EternalBuilds/Audio-Records</string>
+    <string name="source_url" translatable="false">https://github.com/EternalBuilds/AudioRecords</string>
     <string name="section_library">Library</string>
     <string name="section_data">Data</string>
     <string name="done">Done</string>
@@ -194,7 +194,7 @@
     <string name="export_started">Backing up to the folder</string>
     <string name="import_done">Imported</string>
     <string name="import_failed">Couldn\'t read this file</string>
-    <string name="import_not_backup">This isn\'t an Audio Records backup</string>
+    <string name="import_not_backup">This isn\'t an AudioRecords backup</string>
     <string name="folder_access_failed">Couldn\'t keep access to this folder</string>
     <string name="auto_export_failed">Automatic backup failed</string>
     <string name="auto_export_failed_text">Your folders and file patterns weren\'t saved.</string>

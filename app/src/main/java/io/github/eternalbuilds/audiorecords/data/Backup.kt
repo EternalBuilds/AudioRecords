@@ -63,7 +63,7 @@ data class BackupFile(
   }
 }
 
-class BackupFormatException : Exception("Not an Audio Records backup")
+class BackupFormatException : Exception("Not an AudioRecords backup")
 
 private val json = Json {
   ignoreUnknownKeys = true
@@ -72,7 +72,7 @@ private val json = Json {
 }
 
 /** Backup files start with this, so the folder's other files are never read or deleted. */
-const val BACKUP_PREFIX = "Audio-Records-backup-"
+const val BACKUP_PREFIX = "AudioRecords-backup-"
 
 private val NAME_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")
 
