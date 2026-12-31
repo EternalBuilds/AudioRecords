@@ -21,7 +21,6 @@
     <string name="sort_largest">Largest first</string>
     <string name="sort_longest">Longest first</string>
     <string name="shown_of">%1$d of %2$d</string>
-    <string name="clear_filters">Clear filters</string>
     <string name="count_and_size">%1$d · %2$s</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>

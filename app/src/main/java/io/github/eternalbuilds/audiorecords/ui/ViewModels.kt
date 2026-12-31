@@ -123,7 +123,6 @@ class LibraryViewModel(
 
   fun setFilter(transform: (Filter) -> Filter) = filter.update(transform)
 
-  fun clearFilters() = filter.update { Filter() }
 
   fun setSort(sort: Sort) {
     viewModelScope.launch { settings.update { it.copy(sort = sort) } }

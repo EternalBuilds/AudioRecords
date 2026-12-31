@@ -322,7 +322,6 @@ fun LibraryScreen(
               state = state,
               f = currentFilter,
               onFilter = vm::setFilter,
-              onClear = vm::clearFilters,
               onSort = vm::setSort,
           )
         }
@@ -391,7 +390,6 @@ private fun Filters(
     state: LibraryViewModel.UiState,
     f: Filter,
     onFilter: ((Filter) -> Filter) -> Unit,
-    onClear: () -> Unit,
     onSort: (Sort) -> Unit,
 ) {
   val context = LocalContext.current
@@ -418,6 +416,27 @@ private fun Filters(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+      // Sorting first, then the filters: date, time and folders.
+      Box {
+        FilterChip(
+            selected = false,
+            onClick = { sortMenu = true },
+            label = { Text(stringResource(sortLabel(state.sort))) },
+            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(FilterChipDefaults.IconSize)) },
+        )
+        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+          for (s in Sort.entries) {
+            DropdownMenuItem(
+                text = { Text(stringResource(sortLabel(s))) },
+                leadingIcon = { if (s == state.sort) Icon(Icons.Default.Check, null) else Spacer(Modifier.size(24.dp)) },
+                onClick = {
+                  sortMenu = false
+                  onSort(s)
+                },
+            )
+          }
+        }
+      }
       FilterChip(
           selected = f.hasDate,
           onClick = { pickDates = true },
@@ -469,28 +488,8 @@ private fun Filters(
           }
         }
       }
-      Box {
-        FilterChip(
-            selected = false,
-            onClick = { sortMenu = true },
-            label = { Text(stringResource(sortLabel(state.sort))) },
-            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(FilterChipDefaults.IconSize)) },
-        )
-        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-          for (s in Sort.entries) {
-            DropdownMenuItem(
-                text = { Text(stringResource(sortLabel(s))) },
-                leadingIcon = { if (s == state.sort) Icon(Icons.Default.Check, null) else Spacer(Modifier.size(24.dp)) },
-                onClick = {
-                  sortMenu = false
-                  onSort(s)
-                },
-            )
-          }
-        }
-      }
     }
-    // The count and size centred across the page; Clear filters, when shown, at the end.
+    // The count and size, centred. Each filter clears with its own ✕, so there's no Clear all.
     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 4.dp)) {
       Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -501,11 +500,6 @@ private fun Filters(
         )
         Spacer(Modifier.width(8.dp))
         SizePill(formatSize(context, state.shownBytes))
-      }
-      if (!f.isEmpty) {
-        TextButton(onClick = onClear, modifier = Modifier.align(Alignment.CenterEnd)) {
-          Text(stringResource(R.string.clear_filters))
-        }
       }
     }
   }
