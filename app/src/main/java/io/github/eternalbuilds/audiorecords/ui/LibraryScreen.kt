@@ -132,6 +132,8 @@ import io.github.eternalbuilds.kit.ui.FastScroller
 import io.github.eternalbuilds.kit.ui.ChipChoice
 import io.github.eternalbuilds.kit.ui.DateRangeChip
 import io.github.eternalbuilds.kit.ui.FilterChipRow
+import io.github.eternalbuilds.kit.ui.ListGroupHeader
+import io.github.eternalbuilds.kit.ui.SelectableRow
 import io.github.eternalbuilds.kit.ui.MultiChoiceChip
 import io.github.eternalbuilds.kit.ui.ResultCount
 import io.github.eternalbuilds.kit.ui.SearchBox
@@ -343,14 +345,14 @@ fun LibraryScreen(
     }
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true }, modifier = Modifier.padding(padding).fillMaxSize()) {
       Column(Modifier.fillMaxSize()) {
-        if (!state.selecting) {
-          Filters(
-              state = state,
-              f = currentFilter,
-              onFilter = vm::setFilter,
-              onSort = vm::setSort,
-          )
-        }
+        // The filters stay while selecting, so the selection can be narrowed and Select all
+        // picks what they show; the same as SMS2Email+'s SMS log.
+        Filters(
+            state = state,
+            f = currentFilter,
+            onFilter = vm::setFilter,
+            onSort = vm::setSort,
+        )
         if (state.autoExportFailed && !state.selecting) {
           Banner(
               BannerTone.ERROR,
@@ -538,21 +540,10 @@ private fun AudioList(
     if (grouped) {
       for ((group, audios) in groups) {
         stickyHeader(key = "group-$group", contentType = "header") {
-          Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-              Text(
-                  if (group is LocalDate) formatDay(LocalResources.current, group, today) else group.toString(),
-                  style = MaterialTheme.typography.titleSmall,
-                  color = MaterialTheme.colorScheme.primary,
-              )
-              Spacer(Modifier.width(8.dp))
-              Text(
-                  stringResource(R.string.count_and_size, audios.size, formatSize(context, audios.sumOf { it.file.sizeBytes })),
-                  style = MaterialTheme.typography.labelMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
+          ListGroupHeader(
+              if (group is LocalDate) formatDay(LocalResources.current, group, today) else group.toString(),
+              stringResource(R.string.count_and_size, audios.size, formatSize(context, audios.sumOf { it.file.sizeBytes })),
+          )
         }
         // Under a day header the date is already shown; under a letter it isn't.
         items(audios, key = { it.file.id }, contentType = { "audio" }) { a -> AudioRow(a, a.file.id in state.selected, state.selecting, showDay = !byDay, onPlay, onToggle) }
@@ -603,44 +594,24 @@ private fun AudioRow(
     onToggle: (Long) -> Unit,
 ) {
   val context = LocalContext.current
-  val haptics = LocalHapticFeedback.current
   val details = buildList {
     if (showDay) add(formatDate(audio.dateTime.toLocalDate()))
     add(formatTime(context, audio.dateTime.toLocalTime()))
   }
-  ListItem(
-      modifier =
-          Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-              .combinedClickable(
-                  onClick = { if (selecting) onToggle(audio.file.id) else onPlay(audio) },
-                  onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onToggle(audio.file.id)
-                  },
-                  onClickLabel = stringResource(if (selecting) R.string.select else R.string.play),
-                  onLongClickLabel = stringResource(R.string.select),
-              ),
-      colors =
-          ListItemDefaults.colors(
-              containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
-      leadingContent = {
-        Surface(
-            shape = CircleShape,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(44.dp),
-        ) {
-          Box(contentAlignment = Alignment.Center) {
-            Icon(
-                if (selected) Icons.Default.Check else Icons.Default.GraphicEq,
-                null,
-                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-          }
-        }
-      },
-      headlineContent = { Text(audio.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium) },
-      supportingContent = { Text(details.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-      trailingContent = {
+  // The kit's row, the same as SMS2Email+'s SMS log.
+  SelectableRow(
+      icon = Icons.Default.GraphicEq,
+      iconBackground = MaterialTheme.colorScheme.primaryContainer,
+      iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+      selected = selected,
+      selecting = selecting,
+      onClick = { onPlay(audio) },
+      onToggle = { onToggle(audio.file.id) },
+      clickLabel = stringResource(R.string.play),
+      selectLabel = stringResource(R.string.select),
+      headline = { Text(audio.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium) },
+      supporting = { Text(details.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+      trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
           // Duration and size, each in its own tag.
           Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -660,7 +631,6 @@ private fun AudioRow(
         }
       },
   )
-  HorizontalDivider(Modifier.padding(start = 76.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 }
 
 /** A value such as a file size or a duration, in its own small tag. */
