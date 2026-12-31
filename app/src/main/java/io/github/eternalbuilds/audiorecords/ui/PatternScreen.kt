@@ -90,7 +90,7 @@ import java.time.LocalTime
 private class Preview(
     val count: Int,
     val examples: List<Pair<AudioFile, NameMatch>>,
-    /** Files no pattern of the folder fits, counting this one as written. */
+    /** The folder's files this pattern, as written, doesn't fit. */
     val unmatched: List<String>,
 )
 
@@ -270,8 +270,7 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
       // Counted off the main thread, a moment after typing stops; "Counting…" until then, so a
       // big folder never freezes the editor and an old count is never shown as the new one.
       val files = state.files
-      val others = state.folder?.patterns.orEmpty().filterIndexed { i, _ -> i != index }.mapNotNull { it.compiled }
-      val preview by produceState<Preview?>(null, pattern.text, files, others) {
+      val preview by produceState<Preview?>(null, pattern.text, files) {
         value = null
         delay(250)
         value =
@@ -282,7 +281,7 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
               for (f in files) {
                 val m = compiled.match(f.baseName)
                 if (m == null) {
-                  if (others.none { it.match(f.baseName) != null }) unmatched += f.fileName
+                  unmatched += f.fileName
                   continue
                 }
                 count++
@@ -317,7 +316,13 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
           preview?.let { pluralStringResource(R.plurals.preview_count, files.size, it.count, files.size) }
               ?: stringResource(R.string.counting))
       // The files left out, so the user can see what another pattern or a change should catch.
-      UnmatchedFiles(preview?.unmatched.orEmpty(), stringResource(R.string.unmatched_help))
+      // The files this pattern leaves out; the folder page lists those no pattern fits.
+      UnmatchedFiles(
+          preview?.unmatched.orEmpty(),
+          stringResource(R.string.pattern_unmatched_files),
+          R.plurals.pattern_unmatched_count,
+          stringResource(R.string.pattern_unmatched_help),
+      )
     }
   }
 
@@ -336,13 +341,13 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
 }
 
 /**
- * A row naming how many of a folder's files no file pattern fits, which opens the list of them,
- * so the user can see what another pattern or a change should catch. Shows nothing when every
- * file fits. Used by the folder page and the file pattern editor; [help] says which patterns
- * were counted.
+ * A row naming how many files are left out, which opens the list of them, so the user can see
+ * what a change or another pattern should catch. Shows nothing when none are. The folder page
+ * lists the files no pattern fits; the file pattern editor, those its pattern doesn't fit.
+ * [count] is a plural with the number as its only argument.
  */
 @Composable
-fun UnmatchedFiles(unmatched: List<String>, help: String) {
+fun UnmatchedFiles(unmatched: List<String>, title: String, count: Int, help: String) {
   if (unmatched.isEmpty()) return
   var open by rememberSaveable { mutableStateOf(false) }
   // Apart from the footer line above it.
@@ -351,8 +356,8 @@ fun UnmatchedFiles(unmatched: List<String>, help: String) {
     ListItem(
         modifier = Modifier.clickable { open = true },
         colors = transparentListItem(),
-        headlineContent = { Text(stringResource(R.string.unmatched_files)) },
-        supportingContent = { Text(pluralStringResource(R.plurals.unmatched_count, unmatched.size, unmatched.size)) },
+        headlineContent = { Text(title) },
+        supportingContent = { Text(pluralStringResource(count, unmatched.size, unmatched.size)) },
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
     )
   }
@@ -360,7 +365,7 @@ fun UnmatchedFiles(unmatched: List<String>, help: String) {
     AlertDialog(
         onDismissRequest = { open = false },
         confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.close)) } },
-        title = { Text(stringResource(R.string.unmatched_files)) },
+        title = { Text(title) },
         text = {
           Column {
             Text(help, style = MaterialTheme.typography.bodyMedium)

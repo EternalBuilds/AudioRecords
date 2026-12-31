@@ -328,7 +328,12 @@ fun FolderScreen(folderKey: String, onOpenPattern: (Int?) -> Unit, onBack: () ->
     }
     Footer(stringResource(R.string.patterns_footer))
     // Shown only when some files fit no pattern, as in the file pattern editor.
-    UnmatchedFiles(state.unmatched, stringResource(R.string.unmatched_help_folder))
+    UnmatchedFiles(
+        state.unmatched,
+        stringResource(R.string.unmatched_files),
+        R.plurals.unmatched_count,
+        stringResource(R.string.unmatched_help_folder),
+    )
   }
 
   if (confirmRemove) {

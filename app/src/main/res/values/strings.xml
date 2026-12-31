@@ -160,8 +160,13 @@
         <item quantity="one">%d file in this folder isn\'t shown</item>
         <item quantity="other">%d files in this folder aren\'t shown</item>
     </plurals>
-    <string name="unmatched_help">No file pattern of this folder fits these files, counting this one as you wrote it. Change it, or add a file pattern for them.</string>
     <string name="unmatched_help_folder">No file pattern of this folder fits these files. Change a file pattern, or add one for them.</string>
+    <string name="pattern_unmatched_files">Files this pattern doesn\'t fit</string>
+    <plurals name="pattern_unmatched_count">
+        <item quantity="one">%d file in this folder</item>
+        <item quantity="other">%d files in this folder</item>
+    </plurals>
+    <string name="pattern_unmatched_help">This file pattern, as you wrote it, doesn\'t fit these files. Another pattern of the folder may still show them; the folder page lists the files no pattern fits.</string>
     <string name="close">Close</string>
     <string name="err_title_empty">Write a title.</string>
     <string name="err_title_unknown">The title uses a variable that isn\'t in the file pattern.</string>
