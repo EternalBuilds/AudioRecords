@@ -129,6 +129,14 @@ import io.github.eternalbuilds.audiorecords.data.Sort
 import io.github.eternalbuilds.kit.ui.Banner
 import io.github.eternalbuilds.kit.ui.BannerTone
 import io.github.eternalbuilds.kit.ui.FastScroller
+import io.github.eternalbuilds.kit.ui.ChipChoice
+import io.github.eternalbuilds.kit.ui.DateRangeChip
+import io.github.eternalbuilds.kit.ui.FilterChipRow
+import io.github.eternalbuilds.kit.ui.MultiChoiceChip
+import io.github.eternalbuilds.kit.ui.ResultCount
+import io.github.eternalbuilds.kit.ui.SearchBox
+import io.github.eternalbuilds.kit.ui.SortChip
+import io.github.eternalbuilds.kit.ui.TimeRangeChip
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -411,182 +419,33 @@ private fun Filters(
     onSort: (Sort) -> Unit,
 ) {
   val context = LocalContext.current
-  var pickDates by rememberSaveable { mutableStateOf(false) }
-  var sortMenu by remember { mutableStateOf(false) }
-  var folderMenu by remember { mutableStateOf(false) }
-
+  // The kit's filter row, the same as SMS2Email+'s SMS log: search, then sort, date, time and
+  // folders, then the count.
   Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-    OutlinedTextField(
-        value = f.text,
-        onValueChange = { t -> onFilter { it.copy(text = t) } },
-        modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text(stringResource(R.string.search)) },
-        leadingIcon = { Icon(Icons.Default.Search, null) },
-        trailingIcon = {
-          if (f.text.isNotEmpty()) {
-            IconButton(onClick = { onFilter { it.copy(text = "") } }) { Icon(Icons.Default.Clear, stringResource(R.string.clear_search)) }
-          }
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(28.dp),
-    )
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      // Sorting first, then the filters: date, time and folders.
-      Box {
-        FilterChip(
-            selected = false,
-            onClick = { sortMenu = true },
-            label = { Text(stringResource(sortLabel(state.sort))) },
-            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(FilterChipDefaults.IconSize)) },
-        )
-        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-          for (s in Sort.entries) {
-            DropdownMenuItem(
-                text = { Text(stringResource(sortLabel(s))) },
-                leadingIcon = { if (s == state.sort) Icon(Icons.Default.Check, null) else Spacer(Modifier.size(24.dp)) },
-                onClick = {
-                  sortMenu = false
-                  onSort(s)
-                },
-            )
-          }
-        }
-      }
-      FilterChip(
-          selected = f.hasDate,
-          onClick = { pickDates = true },
-          label = { Text(dateLabel(f) ?: stringResource(R.string.filter_date)) },
-          leadingIcon = { Icon(Icons.Default.DateRange, null, Modifier.size(FilterChipDefaults.IconSize)) },
-          trailingIcon = if (f.hasDate) ({ ClearIcon { onFilter { it.copy(fromDate = null, toDate = null) } } }) else null,
-      )
-      FilterChip(
-          selected = f.hasTime,
-          onClick = { pickTimeRange(context, f) { from, to -> onFilter { it.copy(fromTime = from, toTime = to) } } },
-          label = {
-            Text(
-                if (f.hasTime) stringResource(R.string.time_range, formatTime(context, f.fromTime!!), formatTime(context, f.toTime!!))
-                else stringResource(R.string.filter_time))
-          },
-          leadingIcon = { Icon(Icons.Default.Schedule, null, Modifier.size(FilterChipDefaults.IconSize)) },
-          trailingIcon = if (f.hasTime) ({ ClearIcon { onFilter { it.copy(fromTime = null, toTime = null) } } }) else null,
-      )
+    SearchBox(f.text, { t -> onFilter { it.copy(text = t) } }, stringResource(R.string.search))
+    FilterChipRow {
+      SortChip(state.sort, Sort.entries, { stringResource(sortLabel(it)) }, onSort)
+      DateRangeChip(f.fromDate, f.toDate) { from, to -> onFilter { it.copy(fromDate = from, toDate = to) } }
+      TimeRangeChip(f.fromTime, f.toTime) { from, to -> onFilter { it.copy(fromTime = from, toTime = to) } }
       if (state.folders.size > 1) {
-        Box {
-          FilterChip(
-              selected = f.folders.isNotEmpty(),
-              onClick = { folderMenu = true },
-              label = {
-                Text(
-                    when (f.folders.size) {
-                      0 -> stringResource(R.string.filter_folders)
-                      1 -> folderName(f.folders.first().substringAfter(':'))
-                      else -> pluralStringResource(R.plurals.folders, f.folders.size, f.folders.size)
-                    })
-              },
-              leadingIcon = { Icon(Icons.Default.Folder, null, Modifier.size(FilterChipDefaults.IconSize)) },
-              trailingIcon = if (f.folders.isNotEmpty()) ({ ClearIcon { onFilter { it.copy(folders = emptySet()) } } }) else null,
-          )
-          DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
-            for (folder in state.folders) {
-              val on = folder.key in f.folders
-              DropdownMenuItem(
-                  text = {
-                    Column {
-                      Text(folderName(folder.path))
-                      Text(folderPath(folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                  },
-                  leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
-                  onClick = { onFilter { it.copy(folders = if (on) it.folders - folder.key else it.folders + folder.key) } },
-              )
-            }
-          }
-        }
+        MultiChoiceChip(
+            label = stringResource(R.string.filter_folders),
+            icon = Icons.Default.Folder,
+            choices = state.folders.map { ChipChoice(it.key, folderName(it.path), folderPath(it)) },
+            selected = f.folders,
+            manyLabel = { n -> context.resources.getQuantityString(R.plurals.folders, n, n) },
+            onChange = { keys -> onFilter { it.copy(folders = keys) } },
+        )
       }
     }
-    // The count and size, centred. Each filter clears with its own ✕, so there's no Clear all.
-    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 4.dp)) {
-      Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            if (f.isEmpty) pluralStringResource(R.plurals.audio_count, state.audios.size, state.audios.size)
-            else stringResource(R.string.shown_of, state.audios.size, state.allCount),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.width(8.dp))
-        SizePill(formatSize(context, state.shownBytes))
-      }
-    }
-  }
-
-  if (pickDates) {
-    val picker =
-        rememberDateRangePickerState(
-            initialSelectedStartDateMillis = f.fromDate?.toUtcMillis(),
-            initialSelectedEndDateMillis = f.toDate?.toUtcMillis(),
-        )
-    DatePickerDialog(
-        onDismissRequest = { pickDates = false },
-        confirmButton = {
-          TextButton(
-              onClick = {
-                pickDates = false
-                val from = picker.selectedStartDateMillis?.toUtcDate()
-                // A single day picked means just that day.
-                val to = picker.selectedEndDateMillis?.toUtcDate() ?: from
-                onFilter { it.copy(fromDate = from, toDate = to) }
-              },
-              enabled = picker.selectedStartDateMillis != null,
-          ) { Text(stringResource(android.R.string.ok)) }
-        },
-        dismissButton = { TextButton(onClick = { pickDates = false }) { Text(stringResource(android.R.string.cancel)) } },
+    ResultCount(
+        if (f.isEmpty) pluralStringResource(R.plurals.audio_count, state.audios.size, state.audios.size)
+        else stringResource(R.string.shown_of, state.audios.size, state.allCount),
     ) {
-      DateRangePicker(state = picker, modifier = Modifier.weight(1f))
+      SizePill(formatSize(context, state.shownBytes))
     }
   }
 }
-
-@Composable
-private fun ClearIcon(onClick: () -> Unit) {
-  Icon(
-      Icons.Default.Clear,
-      stringResource(R.string.clear),
-      Modifier.size(FilterChipDefaults.IconSize).clickable(role = Role.Button, onClick = onClick),
-  )
-}
-
-@Composable
-private fun dateLabel(f: Filter): String? {
-  val from = f.fromDate
-  val to = f.toDate
-  return when {
-    from == null && to == null -> null
-    from == to -> formatDate(from!!)
-    else -> stringResource(R.string.date_range, from?.let(::formatDate) ?: "…", to?.let(::formatDate) ?: "…")
-  }
-}
-
-/** Asks for the start and then the end, with Android's own clock. */
-private fun pickTimeRange(context: Context, f: Filter, onPicked: (LocalTime, LocalTime) -> Unit) {
-  val is24 = DateFormat.is24HourFormat(context)
-  val start = f.fromTime ?: LocalTime.of(9, 0)
-  TimePickerDialog(context, { _, h, m ->
-    val from = LocalTime.of(h, m)
-    val end = f.toTime ?: from.plusHours(1)
-    TimePickerDialog(context, { _, h2, m2 -> onPicked(from, LocalTime.of(h2, m2)) }, end.hour, end.minute, is24)
-        .apply { setTitle(R.string.time_to) }
-        .show()
-  }, start.hour, start.minute, is24)
-      .apply { setTitle(R.string.time_from) }
-      .show()
-}
-
-private fun LocalDate.toUtcMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-
-private fun Long.toUtcDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
 
 private fun sortLabel(s: Sort) =
     when (s) {
