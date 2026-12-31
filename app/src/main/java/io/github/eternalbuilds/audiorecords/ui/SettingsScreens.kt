@@ -69,6 +69,8 @@ import io.github.eternalbuilds.kit.ui.BannerTone
 import io.github.eternalbuilds.kit.ui.Chevron
 import io.github.eternalbuilds.kit.ui.Footer
 import io.github.eternalbuilds.kit.ui.AboutSection
+import io.github.eternalbuilds.kit.ui.ConfirmDialog
+import io.github.eternalbuilds.kit.ui.BottomActions
 import io.github.eternalbuilds.kit.ui.RowDivider
 import io.github.eternalbuilds.kit.ui.SectionCard
 import io.github.eternalbuilds.kit.ui.SectionHeader
@@ -145,7 +147,7 @@ fun FoldersScreen(setup: Boolean, onOpenFolder: (String) -> Unit, onBack: () -> 
       snackbar,
       bottomBar = {
         if (setup) {
-          Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+          BottomActions {
             Button(onClick = onBack, enabled = state.rows.isNotEmpty(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
               Text(stringResource(R.string.done))
             }
@@ -277,20 +279,8 @@ fun FolderScreen(folderKey: String, onOpenPattern: (Int?) -> Unit, onBack: () ->
       folderPath(folder),
       onBack,
       LocalSnackbar.current,
-      bottomBar = {
-        Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-          OutlinedButton(
-              onClick = { confirmRemove = true },
-              modifier = Modifier.fillMaxWidth().height(52.dp),
-              colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-          ) {
-            Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.remove_folder))
-          }
-        }
-      },
+      // As SMS2Email+'s Remove forward: a red text button at the bottom.
+      bottomBar = { BottomActions(removeLabel = stringResource(R.string.remove_folder), onRemove = { confirmRemove = true }) },
   ) {
     if (folder.patterns.isEmpty()) {
       Spacer(Modifier.height(16.dp))
@@ -309,7 +299,7 @@ fun FolderScreen(folderKey: String, onOpenPattern: (Int?) -> Unit, onBack: () ->
             supportingContent = {
               Text(
                   if (p.compiled == null) stringResource(R.string.pattern_invalid)
-                  else pluralStringResource(R.plurals.picks_files, state.names.size, state.picked.getOrElse(i) { 0 }, state.names.size),
+                  else pluralStringResource(R.plurals.picks_files, state.files.size, state.picked.getOrElse(i) { 0 }, state.files.size),
                   color = if (p.compiled == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
               )
             },
@@ -340,17 +330,12 @@ fun FolderScreen(folderKey: String, onOpenPattern: (Int?) -> Unit, onBack: () ->
   }
 
   if (confirmRemove) {
-    AlertDialog(
-        onDismissRequest = { confirmRemove = false },
-        title = { Text(stringResource(R.string.remove_folder_title)) },
-        text = { Text(stringResource(R.string.remove_folder_text)) },
-        confirmButton = {
-          TextButton(onClick = {
-            confirmRemove = false
-            vm.removeFolder()
-          }) { Text(stringResource(R.string.remove)) }
-        },
-        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(android.R.string.cancel)) } },
+    ConfirmDialog(
+        title = stringResource(R.string.remove_folder_title),
+        text = stringResource(R.string.remove_folder_text),
+        confirmLabel = stringResource(R.string.remove),
+        onConfirm = vm::removeFolder,
+        onDismiss = { confirmRemove = false },
     )
   }
 }

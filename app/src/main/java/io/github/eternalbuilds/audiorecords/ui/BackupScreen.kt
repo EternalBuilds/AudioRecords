@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import io.github.eternalbuilds.kit.backup.canWriteFolder
 import io.github.eternalbuilds.kit.ui.Chevron
+import io.github.eternalbuilds.kit.ui.BottomActions
 import io.github.eternalbuilds.kit.ui.CountField
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -189,7 +190,7 @@ fun AutoExportScreen(onBack: () -> Unit) {
       onBack,
       LocalSnackbar.current,
       bottomBar = {
-        Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        BottomActions {
           Button(
               onClick = {
                 tried = true

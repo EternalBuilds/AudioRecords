@@ -209,8 +209,8 @@ class FolderViewModel(
       val loaded: Boolean = false,
       /** Null once the folder is removed. */
       val folder: FolderSource? = null,
-      /** The folder's file names, without extension, newest first; for the pattern preview. */
-      val names: List<String> = emptyList(),
+      /** The folder's files, newest first; for the pattern preview. */
+      val files: List<AudioFile> = emptyList(),
       /** For each pattern, how many files it picks (a file goes to the first that fits). */
       val picked: List<Int> = emptyList(),
   )
@@ -226,7 +226,7 @@ class FolderViewModel(
                 if (i >= 0) picked[i]++
               }
             }
-            UiState(true, folder, inside.map { it.baseName }, picked.toList())
+            UiState(true, folder, inside, picked.toList())
           }
           // Matching thousands of names is too slow for the main thread.
           .flowOn(Dispatchers.Default)

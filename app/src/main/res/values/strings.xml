@@ -136,7 +136,10 @@
     <string name="file_created">Created</string>
     <string name="file_modified">Last modified</string>
     <string name="preview">Preview</string>
-    <string name="preview_footer">Examples from this folder\'s newest files.</string>
+    <plurals name="preview_count">
+        <item quantity="one">Fits %1$d of %2$d file in this folder. Above are the newest that fit.</item>
+        <item quantity="other">Fits %1$d of %2$d files in this folder. Above are the newest that fit.</item>
+    </plurals>
     <string name="err_empty">Write a file pattern.</string>
     <string name="err_braces">Each { needs a matching }.</string>
     <string name="err_empty_part">Write a name inside each pair of braces.</string>

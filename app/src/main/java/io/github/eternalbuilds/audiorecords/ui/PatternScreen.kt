@@ -15,7 +15,8 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
@@ -52,7 +53,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eternalbuilds.audiorecords.R
 import io.github.eternalbuilds.audiorecords.data.FilePattern
+import io.github.eternalbuilds.audiorecords.data.AudioFile
 import io.github.eternalbuilds.audiorecords.data.FileTime
+import io.github.eternalbuilds.kit.ui.ConfirmDialog
+import io.github.eternalbuilds.kit.ui.BottomActions
+import java.time.LocalDateTime
+import java.time.ZoneId
 import io.github.eternalbuilds.audiorecords.data.NameMatch
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +80,7 @@ import io.github.eternalbuilds.kit.ui.transparentListItem
 import java.time.LocalTime
 
 /** How many of the folder's files a pattern fits, and the first few it reads. */
-private class Preview(val count: Int, val examples: List<NameMatch>)
+private class Preview(val count: Int, val examples: List<Pair<AudioFile, NameMatch>>)
 
 private val DATE_FORMATS = listOf("yyyyMMdd", "yyMMdd", "yyyy-MM-dd", "dd-MM-yyyy", "dd.MM.yyyy")
 private val TIME_FORMATS = listOf("HHmmss", "HHmm", "HH-mm-ss", "HH.mm.ss", "hh-mm a")
@@ -125,7 +131,17 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
       stringResource(if (index == null) R.string.new_pattern else R.string.edit_pattern),
       onClose,
       LocalSnackbar.current,
-      actions = { TextButton(onClick = ::save, enabled = valid) { Text(stringResource(R.string.save)) } },
+      // Save, and for an existing pattern a red Remove under it, as in SMS2Email+'s editors.
+      bottomBar = {
+        BottomActions(
+            removeLabel = if (index != null) stringResource(R.string.remove_pattern) else null,
+            onRemove = { confirmRemove = true },
+        ) {
+          Button(onClick = ::save, enabled = valid, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Text(stringResource(R.string.save))
+          }
+        }
+      },
   ) {
     // 1. Which file names, and the parts read from them.
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -231,75 +247,60 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
     if (compiled != null) {
       // Counted off the main thread, a moment after typing stops; "Counting…" until then, so a
       // big folder never freezes the editor and an old count is never shown as the new one.
-      val names = state.names
-      val preview by produceState<Preview?>(null, pattern.text, names) {
+      val files = state.files
+      val preview by produceState<Preview?>(null, pattern.text, files) {
         value = null
         delay(250)
         value =
             withContext(Dispatchers.Default) {
               var count = 0
-              val examples = mutableListOf<NameMatch>()
-              for (n in names) {
-                val m = compiled.match(n) ?: continue
+              val examples = mutableListOf<Pair<AudioFile, NameMatch>>()
+              for (f in files) {
+                val m = compiled.match(f.baseName) ?: continue
                 count++
-                if (examples.size < 3) examples += m
+                if (examples.size < 3) examples += f to m
               }
               Preview(count, examples)
             }
       }
       SectionHeader(stringResource(R.string.preview))
-      SectionCard {
-        ListItem(
-            colors = transparentListItem(),
-            headlineContent = {
-              Text(
-                  preview?.let { pluralStringResource(R.plurals.picks_files, names.size, it.count, names.size) }
-                      ?: stringResource(R.string.counting))
-            },
-        )
-        for (m in preview?.examples.orEmpty()) {
-          RowDivider()
-          val shown = if (titleError == null) buildTitle(title.text, m) else ""
-          // Only what comes from the name: the file's own time isn't known here.
-          val details =
-              if (!useNameTime) emptyList()
-              else listOfNotNull(m.date?.let(::formatDate), m.time?.let { t: LocalTime -> formatTime(context, t) })
-          ListItem(
-              colors = transparentListItem(),
-              headlineContent = { Text(shown.ifEmpty { "—" }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-              supportingContent =
-                  if (details.isEmpty()) null else ({ Text(details.joinToString(" · ")) }),
-          )
+      val examples = preview?.examples.orEmpty()
+      if (examples.isNotEmpty()) {
+        SectionCard {
+          examples.forEachIndexed { i, (file, m) ->
+            if (i > 0) RowDivider()
+            // Shown as the list will show it: the title, then the date and time it gets, from the
+            // name or from the file, as chosen above.
+            val fromFile =
+                LocalDateTime.ofInstant(if (fileTime == FileTime.CREATED) file.added else file.modified, ZoneId.systemDefault())
+            val date = m.date.takeIf { useNameTime } ?: fromFile.toLocalDate()
+            val time = m.time.takeIf { useNameTime } ?: fromFile.toLocalTime()
+            val shown = if (titleError == null) buildTitle(title.text, m) else ""
+            ListItem(
+                colors = transparentListItem(),
+                headlineContent = { Text(shown.ifEmpty { file.baseName }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                supportingContent = { Text(formatDate(date) + " · " + formatTime(context, time)) },
+            )
+          }
         }
       }
-      Footer(stringResource(R.string.preview_footer))
-    }
-
-    if (index != null) {
-      SectionCard(Modifier.padding(top = 24.dp)) {
-        ListItem(
-            modifier = Modifier.clickable { confirmRemove = true },
-            colors = transparentListItem(),
-            leadingContent = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
-            headlineContent = { Text(stringResource(R.string.remove_pattern), color = MaterialTheme.colorScheme.error) },
-        )
-      }
+      // How many fit, under the examples rather than among them.
+      Footer(
+          preview?.let { pluralStringResource(R.plurals.preview_count, files.size, it.count, files.size) }
+              ?: stringResource(R.string.counting))
     }
   }
 
   if (confirmRemove && index != null) {
-    AlertDialog(
-        onDismissRequest = { confirmRemove = false },
-        title = { Text(stringResource(R.string.remove_pattern_title)) },
-        text = { Text(stringResource(R.string.remove_pattern_text)) },
-        confirmButton = {
-          TextButton(onClick = {
-            confirmRemove = false
-            vm.removePattern(index)
-            onClose()
-          }) { Text(stringResource(R.string.remove)) }
+    ConfirmDialog(
+        title = stringResource(R.string.remove_pattern_title),
+        text = stringResource(R.string.remove_pattern_text),
+        confirmLabel = stringResource(R.string.remove),
+        onConfirm = {
+          vm.removePattern(index)
+          onClose()
         },
-        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(android.R.string.cancel)) } },
+        onDismiss = { confirmRemove = false },
     )
   }
 }
