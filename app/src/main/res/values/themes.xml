@@ -1,29 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Base application theme. -->
-    <style name="Theme.CallRecords" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <!-- Primary brand color. -->
-        <item name="colorPrimary">#3f91ff</item>
-        <item name="colorPrimaryVariant">#0481FF</item>
-        <item name="colorPrimaryDark">#0481FF</item>
-        <item name="colorOnPrimary">#FAFAFA</item>
-
-        <!-- Secondary brand color. -->
-<!--        <item name="colorSecondary">#f05660</item>-->
-<!--        <item name="colorSecondaryVariant">#dd5b54</item>-->
-        <item name="colorSecondary">#3f91ff</item>
-        <item name="colorSecondaryVariant">#0481FF</item>
-        <item name="colorOnSecondary">#FAFAFA</item>
-
-        <!-- Status bar color. -->
-        <item name="android:statusBarColor">?attr/colorPrimary</item>
-
-        <!-- other colors -->
-        <item name="android:colorBackground">#F2F2F2</item>
-        <item name="colorOnBackground">#252525</item>
-        <item name="colorSurface">#FCFCFC</item>
-        <item name="colorOnSurface">#252525</item>
-
-        <item name="colorError">@android:color/holo_red_light</item>
-        <item name="colorOnError">@android:color/white</item>
-    </style>
+    <!-- Only the window before Compose draws; the app's colours are in Theme.kt. -->
+    <style name="Theme.AudioRecords" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

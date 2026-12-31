@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sound wave for themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group>
+        <path android:pathData="M33,49L33,59" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+        <path android:pathData="M40,43L40,65" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+        <path android:pathData="M47,37L47,71" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+        <path android:pathData="M54,32L54,76" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+        <path android:pathData="M61,39L61,69" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+        <path android:pathData="M68,44L68,64" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+        <path android:pathData="M75,48L75,60" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+    </group>
+</vector>
