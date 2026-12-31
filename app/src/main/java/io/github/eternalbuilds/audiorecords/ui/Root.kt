@@ -17,6 +17,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.eternalbuilds.audiorecords.AudioRecordsApp
+import io.github.eternalbuilds.audiorecords.R
+import io.github.eternalbuilds.kit.ui.LicensesPage
 import kotlinx.serialization.Serializable
 
 // The app's screens, as Navigation 3 keys. They are serializable, so the back stack survives
@@ -38,6 +40,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object BackupKey : NavKey
 
 @Serializable data object AutoExportKey : NavKey
+
+@Serializable data object LicensesKey : NavKey
 
 @Composable
 fun AudioRecordsRoot() {
@@ -66,9 +70,11 @@ fun AudioRecordsRoot() {
                 SettingsScreen(
                     onOpenFolders = { backStack.add(FoldersKey()) },
                     onOpenBackup = { backStack.add(BackupKey) },
+                    onOpenLicenses = { backStack.add(LicensesKey) },
                     onBack = ::pop,
                 )
               }
+              entry<LicensesKey> { LicensesPage(R.raw.aboutlibraries, onBack = ::pop) }
               entry<FoldersKey> { key ->
                 FoldersScreen(
                     setup = key.setup,

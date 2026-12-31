@@ -330,9 +330,9 @@ fun LibraryScreen(
               BannerTone.ERROR,
               stringResource(R.string.auto_export_failed),
               stringResource(R.string.auto_export_failed_text),
-              Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
               action = stringResource(R.string.fix),
               onAction = onOpenBackup,
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
           )
         }
         AudioList(state = state, onPlay = ::play, onToggle = vm::toggle, onOpenFolders = onOpenFolders)
@@ -612,24 +612,34 @@ private fun AudioList(
     }
     return
   }
-  // Grouped by day when sorted by date; otherwise one list.
+  // Grouped by day when sorted by date, by first letter when sorted by name; otherwise one list.
   val byDay = state.sort == Sort.NEWEST || state.sort == Sort.OLDEST
+  val byLetter = state.sort == Sort.NAME_AZ || state.sort == Sort.NAME_ZA
+  val grouped = byDay || byLetter
   val today = remember { LocalDate.now() }
   val list = rememberLazyListState()
-  val groups = remember(state.audios, byDay) { if (byDay) state.audios.groupBy { it.dateTime.toLocalDate() } else emptyMap() }
+  // groupBy keeps the list's order, so the groups run A to Z or Z to A as the sort does.
+  val groups: Map<Any, List<Audio>> =
+      remember(state.audios, byDay, byLetter) {
+        when {
+          byDay -> state.audios.groupBy { it.dateTime.toLocalDate() }
+          byLetter -> state.audios.groupBy { letterOf(it.title) }
+          else -> emptyMap()
+        }
+      }
   // The fast scroller's label for each list position, headers included: what the list is
   // sorted by, so dragging shows the dates, letters, sizes or lengths going past.
   // Only an index per list position is kept, and the one label shown is made when needed, so
   // a list of thousands costs no formatting up front.
   val positions =
       remember(state.audios, groups) {
-        if (!byDay) null
+        if (!grouped) null
         else {
           val out = IntArray(state.audios.size + groups.size)
           var at = 0
           var i = 0
           for ((_, audios) in groups) {
-            out[at++] = i // the header shows its first audio's day
+            out[at++] = i // the header shows its first audio's day or letter
             repeat(audios.size) { out[at++] = i++ }
           }
           out
@@ -639,19 +649,23 @@ private fun AudioList(
     val a = state.audios.getOrNull(positions?.getOrNull(position) ?: position) ?: return null
     return when (state.sort) {
       Sort.NEWEST, Sort.OLDEST -> formatShortDay(res, a.dateTime.toLocalDate(), today)
-      Sort.NAME_AZ, Sort.NAME_ZA -> a.title.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#"
+      Sort.NAME_AZ, Sort.NAME_ZA -> letterOf(a.title)
       Sort.LARGEST -> formatSize(context, a.file.sizeBytes)
       Sort.LONGEST -> formatDuration(a.file.durationMs)
     }
   }
   Box(Modifier.fillMaxSize()) {
   LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
-    if (byDay) {
-      for ((day, audios) in groups) {
-        stickyHeader(key = "day-$day", contentType = "day") {
+    if (grouped) {
+      for ((group, audios) in groups) {
+        stickyHeader(key = "group-$group", contentType = "header") {
           Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-              Text(formatDay(LocalResources.current, day, today), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+              Text(
+                  if (group is LocalDate) formatDay(LocalResources.current, group, today) else group.toString(),
+                  style = MaterialTheme.typography.titleSmall,
+                  color = MaterialTheme.colorScheme.primary,
+              )
               Spacer(Modifier.width(8.dp))
               Text(
                   stringResource(R.string.count_and_size, audios.size, formatSize(context, audios.sumOf { it.file.sizeBytes })),
@@ -661,7 +675,8 @@ private fun AudioList(
             }
           }
         }
-        items(audios, key = { it.file.id }, contentType = { "audio" }) { a -> AudioRow(a, a.file.id in state.selected, state.selecting, showDay = false, onPlay, onToggle) }
+        // Under a day header the date is already shown; under a letter it isn't.
+        items(audios, key = { it.file.id }, contentType = { "audio" }) { a -> AudioRow(a, a.file.id in state.selected, state.selecting, showDay = !byDay, onPlay, onToggle) }
       }
     } else {
       items(state.audios, key = { it.file.id }, contentType = { "audio" }) { a -> AudioRow(a, a.file.id in state.selected, state.selecting, showDay = true, onPlay, onToggle) }
@@ -669,6 +684,12 @@ private fun AudioList(
   }
   FastScroller(list, ::label, Modifier.align(Alignment.TopEnd))
   }
+}
+
+/** A title's group when sorted by name: its first letter, or # for a digit or symbol. */
+private fun letterOf(title: String): String {
+  val c = title.firstOrNull { it.isLetterOrDigit() } ?: return "#"
+  return if (c.isLetter()) c.uppercase() else "#"
 }
 
 @Composable

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="kit_back">Back</string>
-    <string name="kit_error">Error</string>
-    <string name="kit_about">About %1$s</string>
-    <string name="kit_internal_storage">Internal storage</string>
-</resources>

@@ -5,7 +5,11 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +68,7 @@ import io.github.eternalbuilds.kit.ui.Banner
 import io.github.eternalbuilds.kit.ui.BannerTone
 import io.github.eternalbuilds.kit.ui.Chevron
 import io.github.eternalbuilds.kit.ui.Footer
+import io.github.eternalbuilds.kit.ui.AboutSection
 import io.github.eternalbuilds.kit.ui.RowDivider
 import io.github.eternalbuilds.kit.ui.SectionCard
 import io.github.eternalbuilds.kit.ui.SectionHeader
@@ -72,10 +77,7 @@ import io.github.eternalbuilds.kit.ui.pageBackground
 import io.github.eternalbuilds.kit.ui.transparentListItem
 
 @Composable
-fun SettingsScreen(onOpenFolders: () -> Unit, onOpenBackup: () -> Unit, onBack: () -> Unit) {
-  val context = LocalContext.current
-  val sourceUrl = stringResource(R.string.source_url)
-  val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" }
+fun SettingsScreen(onOpenFolders: () -> Unit, onOpenBackup: () -> Unit, onOpenLicenses: () -> Unit, onBack: () -> Unit) {
   SettingsPage(stringResource(R.string.settings), onBack, LocalSnackbar.current) {
     SectionHeader(stringResource(R.string.section_library))
     SectionCard {
@@ -97,23 +99,8 @@ fun SettingsScreen(onOpenFolders: () -> Unit, onOpenBackup: () -> Unit, onBack: 
           trailingContent = { Chevron() },
       )
     }
-    SectionHeader(stringResource(R.string.section_about))
-    SectionCard {
-      ListItem(
-          colors = transparentListItem(),
-          leadingContent = { Icon(Icons.Outlined.Info, null) },
-          headlineContent = { Text(stringResource(R.string.app_name)) },
-          supportingContent = { Text(stringResource(R.string.version, version)) },
-      )
-      RowDivider()
-      ListItem(
-          modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, sourceUrl.toUri())) },
-          colors = transparentListItem(),
-          leadingContent = { Icon(Icons.Outlined.Code, null) },
-          headlineContent = { Text(stringResource(R.string.source_code)) },
-          supportingContent = { Text(stringResource(R.string.source_summary)) },
-      )
-    }
+    // The same About group as every EternalBuilds app: version, source code and licenses.
+    AboutSection(stringResource(R.string.app_name), stringResource(R.string.source_url), onOpenLicenses)
   }
 }
 
@@ -286,13 +273,25 @@ fun FolderScreen(folderKey: String, onOpenPattern: (Int?) -> Unit, onBack: () ->
     if (folder != null) seen = true else if (seen) onBack()
   }
   if (folder == null) return
-  SettingsPage(folderName(folder.path), onBack, LocalSnackbar.current) {
-    Text(
-        folderPath(folder),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-    )
+  SettingsPage(
+      folderPath(folder),
+      onBack,
+      LocalSnackbar.current,
+      bottomBar = {
+        Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+          OutlinedButton(
+              onClick = { confirmRemove = true },
+              modifier = Modifier.fillMaxWidth().height(52.dp),
+              colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+          ) {
+            Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.remove_folder))
+          }
+        }
+      },
+  ) {
     if (folder.patterns.isEmpty()) {
       Spacer(Modifier.height(16.dp))
       Banner(BannerTone.WARN, stringResource(R.string.no_patterns_title), stringResource(R.string.no_patterns_text))
@@ -305,17 +304,14 @@ fun FolderScreen(folderKey: String, onOpenPattern: (Int?) -> Unit, onBack: () ->
             modifier = Modifier.clickable { onOpenPattern(i) },
             colors = transparentListItem(),
             leadingContent = { Icon(Icons.Outlined.TextFields, null, tint = MaterialTheme.colorScheme.primary) },
+            // The pattern, and how many files it fits; the title is in the editor.
             headlineContent = { Text(p.pattern, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) },
             supportingContent = {
-              Column {
-                Text(stringResource(R.string.title_is, p.title))
-                Text(
-                    if (p.compiled == null) stringResource(R.string.pattern_invalid)
-                    else pluralStringResource(R.plurals.picks_files, state.names.size, state.picked.getOrElse(i) { 0 }, state.names.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (p.compiled == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
+              Text(
+                  if (p.compiled == null) stringResource(R.string.pattern_invalid)
+                  else pluralStringResource(R.plurals.picks_files, state.names.size, state.picked.getOrElse(i) { 0 }, state.names.size),
+                  color = if (p.compiled == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+              )
             },
             trailingContent =
                 if (folder.patterns.size > 1) {
@@ -341,16 +337,6 @@ fun FolderScreen(folderKey: String, onOpenPattern: (Int?) -> Unit, onBack: () ->
       )
     }
     Footer(stringResource(R.string.patterns_footer))
-
-    SectionHeader(stringResource(R.string.folder))
-    SectionCard {
-      ListItem(
-          modifier = Modifier.clickable { confirmRemove = true },
-          colors = transparentListItem(),
-          leadingContent = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
-          headlineContent = { Text(stringResource(R.string.remove_folder), color = MaterialTheme.colorScheme.error) },
-      )
-    }
   }
 
   if (confirmRemove) {

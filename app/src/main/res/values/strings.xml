@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Audio Records</string>
 
     <!-- Library -->
@@ -66,13 +66,9 @@
     <string name="allow_access">Allow access</string>
 
     <!-- Settings -->
-    <string name="version">Version %1$s</string>
-    <string name="source_code">Source code</string>
-    <string name="source_summary">Free and open source, by EternalBuilds</string>
     <string name="source_url" translatable="false">https://github.com/EternalBuilds/Audio-Records</string>
     <string name="section_library">Library</string>
     <string name="section_data">Data</string>
-    <string name="section_about">About</string>
     <string name="done">Done</string>
 
     <!-- Folders -->
@@ -80,7 +76,6 @@
     <string name="setup_title">Choose your audio</string>
     <string name="setup_text">Add the folders your audio is in, and for each one the file patterns to show. Only audio that fits is listed.</string>
     <string name="folders">Folders</string>
-    <string name="folder">Folder</string>
     <string name="add_folder">Add folder</string>
     <string name="folders_with_audio">Folders with audio</string>
     <string name="browse_folder">Choose another folder</string>
@@ -100,7 +95,6 @@
     <string name="no_patterns_text">Add the file patterns to show. Files that fit none are left out.</string>
     <string name="patterns">File patterns</string>
     <string name="patterns_footer">Only files that fit one of these are shown. A file uses the first one it fits.</string>
-    <string name="title_is">Title: %1$s</string>
     <string name="pattern_invalid">This has a mistake</string>
     <plurals name="picks_files">
         <item quantity="one">Fits %1$d of %2$d file</item>
@@ -157,47 +151,48 @@
 
     <!-- Backup -->
     <string name="backup_title">Backup &amp; restore</string>
+    <!-- Same wording as SMS2Email+ -->
     <string name="export">Export</string>
-    <string name="export_file">Export to a file</string>
+    <string name="export_file">Export now</string>
     <string name="import_">Import</string>
-    <string name="import_file">Import from a file</string>
+    <string name="import_file">Import from file</string>
     <string name="import_footer">Importing replaces your folders and file patterns.</string>
-    <string name="auto_export">Automatic export</string>
+    <string name="auto_export">Automatic backup</string>
     <string name="off">Off</string>
-    <string name="no_export_yet">No export yet</string>
-    <string name="last_export_ok">Last export %1$s · OK</string>
-    <string name="last_export_failed">Last export %1$s · Failed</string>
-    <string name="folder_lost">The folder needs access again. Choose it below.</string>
+    <string name="no_export_yet">No backup yet</string>
+    <string name="last_export_ok">Last backup %1$s · OK</string>
+    <string name="last_export_failed">Last backup %1$s · Failed</string>
+    <string name="folder_lost">Allow access to this folder again.</string>
     <string name="export_folder">Folder</string>
     <string name="change_settings">Change settings</string>
     <string name="schedule">Schedule</string>
     <string name="enable">Enable</string>
     <string name="choose_folder">Choose a folder</string>
-    <string name="choose_folder_error">Choose a folder for the exports.</string>
-    <string name="fewer">Fewer</string>
-    <string name="more">More</string>
+    <string name="choose_folder_error">Choose a folder for the backups.</string>
+    <plurals name="backups_word">
+        <item quantity="one">backup</item>
+        <item quantity="other">backups</item>
+    </plurals>
+    <!-- %1$d is the largest number allowed, never 1. -->
+    <string name="keep_error" tools:ignore="PluralsCandidate">Keep between 1 and %1$d backups.</string>
     <string name="day_n">Day %1$d</string>
     <string name="day_of_month">Day of the month</string>
-    <plurals name="exports_word">
-        <item quantity="one">export</item>
-        <item quantity="other">exports</item>
-    </plurals>
     <string name="daily">Daily</string>
     <string name="weekly">Weekly</string>
     <string name="monthly">Monthly</string>
     <string name="at_time">Time</string>
     <string name="keep_last">Keep last</string>
-    <string name="export_now_to_folder">Export now</string>
-    <string name="schedule_footer">Android runs each export around this time, sometimes a little later to save battery.</string>
-    <string name="keep_footer">Older automatic exports in the folder are deleted. Other files aren\'t touched.</string>
+    <string name="export_now_to_folder">Back up now</string>
+    <string name="schedule_footer">Android will run each backup around this time, sometimes a little later to save battery.</string>
+    <string name="keep_footer">Older automatic backups in the folder will be deleted. Other files won\'t be touched.</string>
     <string name="export_done">Exported</string>
     <string name="export_failed">Couldn\'t export</string>
-    <string name="export_started">Exporting to the folder</string>
+    <string name="export_started">Backing up to the folder</string>
     <string name="import_done">Imported</string>
     <string name="import_failed">Couldn\'t read this file</string>
     <string name="import_not_backup">This isn\'t an Audio Records backup</string>
     <string name="folder_access_failed">Couldn\'t keep access to this folder</string>
-    <string name="auto_export_failed">Automatic export failed</string>
+    <string name="auto_export_failed">Automatic backup failed</string>
     <string name="auto_export_failed_text">Your folders and file patterns weren\'t saved.</string>
     <string name="fix">Fix</string>
 </resources>

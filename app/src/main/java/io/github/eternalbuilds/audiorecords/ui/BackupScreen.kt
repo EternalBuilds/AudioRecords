@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import io.github.eternalbuilds.kit.backup.canWriteFolder
 import io.github.eternalbuilds.kit.ui.Chevron
+import io.github.eternalbuilds.kit.ui.CountField
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -167,7 +168,9 @@ fun AutoExportScreen(onBack: () -> Unit) {
   var hour by rememberSaveable { mutableIntStateOf(initial.hour) }
   var minute by rememberSaveable { mutableIntStateOf(initial.minute) }
   var folder by rememberSaveable { mutableStateOf(initial.folderUri) }
-  var keep by rememberSaveable { mutableIntStateOf(initial.keep) }
+  var keepText by rememberSaveable { mutableStateOf(initial.keep.toString()) }
+  val keep = keepText.toIntOrNull()
+  val keepError = if (keep == null || keep !in 1..MAX_KEEP) stringResource(R.string.keep_error, MAX_KEEP) else null
   var tried by rememberSaveable { mutableStateOf(false) }
   val folderWritable = remember(folder) { canWriteFolder(context, folder) }
   val pickFolder =
@@ -190,7 +193,7 @@ fun AutoExportScreen(onBack: () -> Unit) {
           Button(
               onClick = {
                 tried = true
-                if (folderError != null) return@Button
+                if (folderError != null || keep == null || keepError != null) return@Button
                 vm.changeAuto {
                   it.copy(
                       enabled = true,
@@ -274,28 +277,24 @@ fun AutoExportScreen(onBack: () -> Unit) {
 
     SectionHeader(stringResource(R.string.keep_last))
     SectionCard {
-      androidx.compose.foundation.layout.Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalIconButton(onClick = { keep = (keep - 1).coerceIn(1, MAX_KEEP) }, enabled = keep > 1) {
-          Icon(Icons.Outlined.Remove, stringResource(R.string.fewer))
-        }
-        Text(
-            keep.toString(),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(64.dp),
+      Column(Modifier.padding(16.dp)) {
+        // Typed or stepped, as in SMS2Email+.
+        CountField(
+            text = keepText,
+            onTextChange = { keepText = it },
+            range = 1..MAX_KEEP,
+            unit = pluralStringResource(R.plurals.backups_word, keep ?: 2),
+            isError = keepError != null,
         )
-        FilledTonalIconButton(onClick = { keep = (keep + 1).coerceIn(1, MAX_KEEP) }, enabled = keep < MAX_KEEP) {
-          Icon(Icons.Outlined.Add, stringResource(R.string.more))
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(pluralStringResource(R.plurals.exports_word, keep))
+        keepError?.let { ErrorText(it, Modifier.padding(top = 6.dp)) }
       }
     }
     Footer(stringResource(R.string.keep_footer))
   }
 }
 
-private const val MAX_KEEP = 50
+/** The same limit as SMS2Email+. */
+private const val MAX_KEEP = 999
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
