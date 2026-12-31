@@ -26,6 +26,8 @@
     <string name="yesterday">Yesterday</string>
     <string name="no_audio">No audio found.</string>
     <string name="no_match">Nothing matches these filters.</string>
+    <string name="scroll_to_top">Scroll to top</string>
+    <string name="scroll_to_bottom">Scroll to bottom</string>
     <string name="play">Play</string>
     <string name="select">Select</string>
     <string name="select_all">Select all</string>

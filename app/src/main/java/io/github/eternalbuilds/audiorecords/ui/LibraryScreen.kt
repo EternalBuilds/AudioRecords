@@ -19,6 +19,12 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -656,7 +662,8 @@ private fun AudioList(
     }
   }
   Box(Modifier.fillMaxSize()) {
-  LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
+  // Room at the end so the last audio can scroll clear of the buttons.
+  LazyColumn(state = list, contentPadding = PaddingValues(bottom = 88.dp), modifier = Modifier.fillMaxSize()) {
     if (grouped) {
       for ((group, audios) in groups) {
         stickyHeader(key = "group-$group", contentType = "header") {
@@ -684,6 +691,28 @@ private fun AudioList(
     }
   }
   FastScroller(list, ::label, Modifier.align(Alignment.TopEnd))
+  // Jump to the top or bottom, as in the original Call Records: two small buttons at the bottom
+  // centre, shown when the list is longer than the screen. They jump without animating, which
+  // stays instant even with thousands of audios.
+  val scope = rememberCoroutineScope()
+  val canScroll by remember { derivedStateOf { list.canScrollForward || list.canScrollBackward } }
+  AnimatedVisibility(
+      visible = canScroll,
+      enter = fadeIn(),
+      exit = fadeOut(),
+      modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+  ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+      SmallFloatingActionButton(onClick = { scope.launch { list.scrollToItem(0) } }) {
+        Icon(Icons.Default.ArrowUpward, stringResource(R.string.scroll_to_top))
+      }
+      SmallFloatingActionButton(
+          onClick = { scope.launch { list.scrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) } },
+      ) {
+        Icon(Icons.Default.ArrowDownward, stringResource(R.string.scroll_to_bottom))
+      }
+    }
+  }
   }
 }
 
