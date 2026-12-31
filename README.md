@@ -21,7 +21,8 @@ lightweight audio app with the same aim: make your recordings easy to find, shar
 - **Your folders, your file names.** Choose the folders your audio is in, and for each one the
   file patterns to show, such as `Call Recording {name}_{date:yyMMdd}_{time:HHmmss}`. The title
   is built from parts of the file name, and the date and time come from the name or from the file.
-  Only audio that fits is listed.
+  Parts can be optional, as in `Call [recording ]{name}`, or skipped with `{*}`. Only audio that
+  fits is listed, and the editor lists the files no pattern fits.
 - **Search and filter** by text, date range and time of day, and sort by date, name, size or
   length, with a fast scroller for long lists.
 - **Sizes at a glance:** each audio shows its length and size, and a selection shows its total.
@@ -34,10 +35,17 @@ lightweight audio app with the same aim: make your recordings easy to find, shar
 Android 10 or later.
 
 <p align="center">
-  <img src="metadata/en-US/images/phoneScreenshots/1_home_light.png" width="200" alt="The list of recordings, grouped by day">
-  <img src="metadata/en-US/images/phoneScreenshots/2_select_share_delete.png" width="200" alt="Three recordings selected, with their total size, Share and Delete">
-  <img src="metadata/en-US/images/phoneScreenshots/6_file_pattern_preview.png" width="200" alt="A file pattern with its preview">
+  <img src="metadata/en-US/images/phoneScreenshots/1_home_light.png" width="12%" alt="The list of recordings, grouped by day">
+  <img src="metadata/en-US/images/phoneScreenshots/2_select_share_delete.png" width="12%" alt="Three recordings selected, with their total size, Share and Delete">
+  <img src="metadata/en-US/images/phoneScreenshots/3_filter_by_date.png" width="12%" alt="Recordings filtered by a date range">
+  <img src="metadata/en-US/images/phoneScreenshots/4_folders.png" width="12%" alt="The folders shown">
+  <img src="metadata/en-US/images/phoneScreenshots/5_file_pattern.png" width="12%" alt="Editing a file pattern">
+  <img src="metadata/en-US/images/phoneScreenshots/6_file_pattern_preview.png" width="12%" alt="A file pattern with its preview">
+  <img src="metadata/en-US/images/phoneScreenshots/7_backup.png" width="12%" alt="Backup and restore">
+  <img src="metadata/en-US/images/phoneScreenshots/8_home_dark.png" width="12%" alt="The list in dark mode">
 </p>
+<!-- Keep this list the same as metadata/en-US/images/phoneScreenshots, which F-Droid shows. -->
+
 
 ## Download
 

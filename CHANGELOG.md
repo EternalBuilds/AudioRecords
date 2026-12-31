@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- File patterns: text in square brackets may be missing, as in `Call [recording ]{name}`,
+  `[a|b]` offers choices, and `{*}` skips any text.
+- The file pattern editor lists the files no pattern fits, and its chips wrap instead of
+  scrolling sideways.
+- Examples use `{name}` and `Call with {name}`.
+- The fast scroller keeps up with the finger in lists of thousands of audios.
+- A selection's total size is shown under the count, so Share and Delete always have room.
+- Shorter About lines that fit on one line.
+
 ## 1.0.0
 
 First release of AudioRecords, rewritten in Kotlin and Jetpack Compose from the 2022 Call
