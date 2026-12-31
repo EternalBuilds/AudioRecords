@@ -256,7 +256,19 @@ fun LibraryScreen(
                 navigationIcon = {
                   IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, stringResource(R.string.clear_selection)) }
                 },
-                title = { Text(pluralStringResource(R.plurals.selected, state.selected.size, state.selected.size)) },
+                // The total size sits under the count, so the bottom bar has room for its
+                // buttons even with large text.
+                title = {
+                  Column {
+                    Text(pluralStringResource(R.plurals.selected, state.selected.size, state.selected.size), maxLines = 1)
+                    Text(
+                        stringResource(R.string.total_size, formatSize(context, state.selectedBytes)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                  }
+                },
                 actions = {
                   IconButton(onClick = vm::selectAll) { Icon(Icons.Default.SelectAll, stringResource(R.string.select_all)) }
                 },
@@ -276,21 +288,21 @@ fun LibraryScreen(
       bottomBar = {
         AnimatedVisibility(state.selecting) {
           BottomAppBar {
-            SizePill(stringResource(R.string.total_size, formatSize(context, state.selectedBytes)), Modifier.padding(start = 8.dp), strong = true)
-            Spacer(Modifier.weight(1f))
-            FilledTonalButton(onClick = ::share) {
+            Spacer(Modifier.width(8.dp))
+            FilledTonalButton(onClick = ::share, modifier = Modifier.weight(1f)) {
               Icon(Icons.Default.Share, null, Modifier.size(18.dp))
               Spacer(Modifier.width(8.dp))
-              Text(stringResource(R.string.share))
+              Text(stringResource(R.string.share), maxLines = 1)
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(12.dp))
             Button(
                 onClick = ::delete,
+                modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
             ) {
               Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
               Spacer(Modifier.width(8.dp))
-              Text(stringResource(R.string.delete))
+              Text(stringResource(R.string.delete), maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
           }
