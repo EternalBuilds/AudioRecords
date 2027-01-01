@@ -227,6 +227,24 @@ class NamePatternTest {
     assertTrue(back.onboarded)
   }
 
+  @Test
+  fun `a backup carries the automatic backup settings, and the folder only when it can be written`() {
+    val auto = io.github.eternalbuilds.audiorecords.data.AutoExport(
+        enabled = true, folderUri = "content://tree/backups", frequency = Frequency.MONTHLY, hour = 23, keep = 9, lastRunAt = 42)
+    val text = encodeBackup(AppSettings(autoExport = auto))
+    assertTrue("when the last one ran stays on the old phone", !text.contains("\"lastRunAt\": 42"))
+
+    // The same phone, still allowed to write there: everything comes back.
+    val same = AppSettings().withImport(decodeBackup(text)) { true }.autoExport
+    assertEquals(auto.copy(lastRunAt = 0), same)
+    // A new phone can't write to the old folder: the schedule comes back, off, with no folder.
+    val fresh = AppSettings().withImport(decodeBackup(text)) { false }.autoExport
+    assertEquals(auto.copy(enabled = false, folderUri = "", lastRunAt = 0), fresh)
+    // A backup from before this keeps the phone's own settings.
+    val mine = AppSettings(autoExport = auto)
+    assertEquals(auto, mine.withImport(decodeBackup("""{"app":"io.github.eternalbuilds.audiorecords","folders":[]}""")).autoExport)
+  }
+
   @Test(expected = BackupFormatException::class)
   fun `other files are not imported`() {
     decodeBackup("""{"app":"something.else","folders":[]}""")

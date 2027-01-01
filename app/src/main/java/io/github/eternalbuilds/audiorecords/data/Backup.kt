@@ -27,7 +27,8 @@ import kotlinx.serialization.json.Json
 
 // ---------------------------------------------------------------------------------------------
 // Export and import of the user's folders and patterns, and automatic exports to a folder. A
-// backup is a small JSON file with no personal data: folder paths, patterns and the sort order.
+// backup is a small JSON file with no personal data: folder paths, patterns, the sort order and
+// the automatic backup settings.
 // ---------------------------------------------------------------------------------------------
 
 /** Automatic exports. [folderUri] is a folder chosen with Android's folder picker. */
@@ -57,6 +58,8 @@ data class BackupFile(
     val createdAt: String = "",
     val folders: List<FolderSource> = emptyList(),
     val sort: Sort = Sort.NEWEST,
+    /** The automatic backup settings, without when the last one ran. Null in older backups. */
+    val autoExport: AutoExport? = null,
 ) {
   companion object {
     const val APP_ID = "io.github.eternalbuilds.audiorecords"
@@ -81,7 +84,12 @@ fun backupFileName(now: LocalDateTime = LocalDateTime.now()) = "$BACKUP_PREFIX${
 fun encodeBackup(settings: AppSettings, now: LocalDateTime = LocalDateTime.now()): String =
     json.encodeToString(
         BackupFile.serializer(),
-        BackupFile(createdAt = now.toString(), folders = settings.folders, sort = settings.sort),
+        BackupFile(
+            createdAt = now.toString(),
+            folders = settings.folders,
+            sort = settings.sort,
+            autoExport = settings.autoExport.copy(lastRunAt = 0, lastOk = true),
+        ),
     )
 
 fun decodeBackup(text: String): BackupFile {
@@ -90,8 +98,28 @@ fun decodeBackup(text: String): BackupFile {
   return file
 }
 
-/** Settings after importing [file]: its folders and sort order replace the current ones. */
-fun AppSettings.withImport(file: BackupFile) = copy(folders = file.folders, sort = file.sort, onboarded = true)
+/**
+ * Settings after importing [file]: its folders, sort order and automatic backup settings replace
+ * the current ones. [canWrite] says whether this phone can still write to a folder; when it
+ * can't, as on a new phone, the folder is left empty and automatic backups stay off until one is
+ * chosen. An older backup without them keeps this phone's.
+ */
+fun AppSettings.withImport(file: BackupFile, canWrite: (String) -> Boolean = { false }) =
+    copy(
+        folders = file.folders,
+        sort = file.sort,
+        onboarded = true,
+        autoExport =
+            file.autoExport?.let { a ->
+              val usable = a.folderUri.isNotBlank() && canWrite(a.folderUri)
+              a.copy(
+                  folderUri = if (usable) a.folderUri else "",
+                  enabled = a.enabled && usable,
+                  lastRunAt = autoExport.lastRunAt,
+                  lastOk = autoExport.lastOk,
+              )
+            } ?: autoExport,
+    )
 
 private const val SCHEDULED_WORK = "auto-export"
 private const val NOW_WORK = "auto-export-now"

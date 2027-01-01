@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - File patterns: text in square brackets may be missing, as in `Call [recording ]{name}`,
   `[a|b]` offers choices, and `{*}` skips any text.
+- Dates in file names may use month and day names, such as `31 Dec 2026` (`dd MMM yyyy`) or
+  `Thu 31 December 2026`, in any case.
+- The date and time chips offer many more formats, each with an example of how it looks.
+- Backups include the automatic backup settings. On a new phone the backup folder has to be
+  chosen again, so automatic backups stay off until it is.
+- Search, filters and the count stay in place while audios are selected, and list rows share
+  their look with SMS2Email+.
+- Settings rows have a short line saying what each one holds.
 - The folder page lists the files no pattern fits, and the file pattern editor those its
   pattern doesn't fit. The editor's chips wrap instead of scrolling sideways.
 - Examples use `{name}` and `Call with {name}`.

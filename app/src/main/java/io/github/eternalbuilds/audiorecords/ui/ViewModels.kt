@@ -291,7 +291,8 @@ class BackupViewModel(private val app: Application) : MessageViewModel() {
     viewModelScope.launch {
       val file = runCatching { decodeBackup(withContext(Dispatchers.IO) { readText(app, uri) }) }
       file.onSuccess { b ->
-        settings.update { it.withImport(b) }
+        settings.update { it.withImport(b) { folder -> canWriteFolder(app, folder) } }
+        scheduleAutoExport(app)
         say(R.string.import_done)
       }
       file.onFailure { say(if (it is BackupFormatException) R.string.import_not_backup else R.string.import_failed) }
