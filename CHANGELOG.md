@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- Backup times are shorter and fit on one line, the same as in SMS2Email+.
+- The backup page looks the same as in SMS2Email+: Export and Import open with a chevron,
+  automatic backup has a clock icon, and the import note fits on one line.
+- New store screenshots, one of them the date formats.
+
 ## 1.1.0
 
 - File patterns: text in square brackets may be missing, as in `Call [recording ]{name}`,

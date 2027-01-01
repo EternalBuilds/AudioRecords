@@ -17,8 +17,8 @@ android {
     // Android 10: scoped storage and MediaStore.Audio's RELATIVE_PATH.
     minSdk = 29
     targetSdk = 37
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 3
+    versionName = "1.1.1"
     base.archivesName = "AudioRecords-v$versionName"
   }
 

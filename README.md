@@ -22,7 +22,9 @@ recordings meant going through them one by one.
 AudioRecords started as a Samsung-only Call Records app to fix exactly that. It is now a general,
 lightweight audio app with the same aim: make your recordings easy to find, share and clean up.
 
-## What’s new in 1.1.0
+## What’s new in 1.1.1
+
+1.1.1 makes small fixes to 1.1.0, which brought:
 
 - **Richer file patterns:** optional text in `[ ]`, choices with `|`, `{*}` for any text, and
   dates with month and day names, such as `31 Dec 2026`.
