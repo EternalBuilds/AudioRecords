@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import io.github.eternalbuilds.kit.backup.canWriteFolder
 import io.github.eternalbuilds.kit.ui.Chevron
 import io.github.eternalbuilds.kit.ui.BottomActions
+import io.github.eternalbuilds.kit.ui.CardControls
 import io.github.eternalbuilds.kit.ui.CountField
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -278,16 +279,15 @@ fun AutoExportScreen(onBack: () -> Unit) {
 
     SectionHeader(stringResource(R.string.keep_last))
     SectionCard {
-      Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+      CardControls {
         // Typed or stepped, as in SMS2Email+.
         CountField(
             text = keepText,
             onTextChange = { keepText = it },
             range = 1..MAX_KEEP,
             unit = pluralStringResource(R.plurals.backups_word, keep ?: 2),
-            isError = keepError != null,
+            error = keepError,
         )
-        keepError?.let { ErrorText(it, Modifier.padding(top = 6.dp)) }
       }
     }
     Footer(stringResource(R.string.keep_footer))
