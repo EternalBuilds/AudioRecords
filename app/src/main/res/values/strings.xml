@@ -174,7 +174,7 @@
     <string name="export_file">Export now</string>
     <string name="import_">Import</string>
     <string name="import_file">Import from file</string>
-    <string name="import_footer">Importing replaces your folders, patterns and backup settings.</string>
+    <string name="import_footer">Replaces folders, patterns and backup settings.</string>
     <string name="auto_export">Automatic backup</string>
     <string name="off">Off</string>
     <string name="no_export_yet">No backup yet</string>

@@ -21,7 +21,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import io.github.eternalbuilds.kit.backup.canWriteFolder
+import io.github.eternalbuilds.kit.ui.formatShortDateTime
 import io.github.eternalbuilds.kit.ui.Chevron
 import io.github.eternalbuilds.kit.ui.BottomActions
 import io.github.eternalbuilds.kit.ui.CardControls
@@ -122,7 +123,7 @@ fun BackupScreen(onOpenSetup: () -> Unit, onBack: () -> Unit) {
       ListItem(
           modifier = Modifier.clickable(onClick = onOpenSetup),
           colors = transparentListItem(),
-          leadingContent = { Icon(Icons.Outlined.Repeat, null) },
+          leadingContent = { Icon(Icons.Outlined.Schedule, null) },
           headlineContent = { Text(stringResource(R.string.auto_export)) },
           supportingContent = {
             val last = lastExportText(auto)
@@ -330,6 +331,8 @@ private fun Row(icon: ImageVector, title: String, summary: String? = null, onCli
       leadingContent = { Icon(icon, null) },
       headlineContent = { Text(title) },
       supportingContent = summary?.let { { Text(it) } },
+      // Opens something, as in SMS2Email+.
+      trailingContent = { Chevron() },
   )
 }
 
@@ -340,11 +343,12 @@ private fun frequencyLabel(f: Frequency) =
       Frequency.MONTHLY -> R.string.monthly
     }
 
-/** "Last export 31 Dec, 2:00 AM", or that it failed; null before the first one. */
+/** "Last backup 31 Dec, 2:00 AM · OK", or that it failed; null before the first one. */
 @Composable
 private fun lastExportText(a: AutoExport): String? {
   if (a.lastRunAt == 0L) return null
   val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(a.lastRunAt), ZoneId.systemDefault())
-  val time = formatDate(at.toLocalDate()) + ", " + formatTime(LocalContext.current, at.toLocalTime())
+  // The same short form as SMS2Email+, so the line fits.
+  val time = formatShortDateTime(LocalContext.current, at)
   return stringResource(if (a.lastOk) R.string.last_export_ok else R.string.last_export_failed, time)
 }

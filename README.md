@@ -6,6 +6,12 @@
 
 <p align="center">A light, private Android app to find, filter, share and delete the audio files on your phone, such as call and voice recordings.</p>
 
+<p align="center">
+  <a href="https://github.com/EternalBuilds/AudioRecords/releases/latest"><img src="https://img.shields.io/github/v/release/EternalBuilds/AudioRecords?style=for-the-badge&logo=github&label=release" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 10+" />
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/EternalBuilds/AudioRecords?style=for-the-badge" alt="License: Apache 2.0" /></a>
+</p>
+
 ## Why this app exists
 
 In 2020, Samsung phones saved every call recording as a file, but there was no good way to work
@@ -16,33 +22,46 @@ recordings meant going through them one by one.
 AudioRecords started as a Samsung-only Call Records app to fix exactly that. It is now a general,
 lightweight audio app with the same aim: make your recordings easy to find, share and clean up.
 
+## What’s new in 1.1.0
+
+- **Richer file patterns:** optional text in `[ ]`, choices with `|`, `{*}` for any text, and
+  dates with month and day names, such as `31 Dec 2026`.
+- **Date and time chips** with many more formats, each showing an example.
+- **Files no pattern fits** are listed on the folder and pattern pages.
+- **A much faster scroller** in long lists, and filters that stay in place while selecting.
+- **Backups** now include the automatic backup settings.
+
 ## Features
 
 - **Your folders, your file names.** Choose the folders your audio is in, and for each one the
   file patterns to show, such as `Call Recording {name}_{date:yyMMdd}_{time:HHmmss}`. The title
   is built from parts of the file name, and the date and time come from the name or from the file.
-  Parts can be optional, as in `Call [recording ]{name}`, or skipped with `{*}`. Only audio that
-  fits is listed, and the editor lists the files no pattern fits.
+  Parts can be optional, as in `Call [recording ]{name}`, or skipped with `{*}`, and dates may
+  use month and day names, as in `{date:dd MMM yyyy}` for `31 Dec 2026`. The date and time chips
+  show each format with an example. Only audio that fits is listed, and the editor lists the
+  files no pattern fits.
 - **Search and filter** by text, date range and time of day, and sort by date, name, size or
   length, with a fast scroller for long lists.
 - **Sizes at a glance:** each audio shows its length and size, and a selection shows its total.
 - **Share or delete** any number of audios at once, through Android's own share sheet and delete
   confirmation.
-- **Backup and restore** of your folders and file patterns, including automatic backups to a
-  folder you choose.
+- **Backup and restore** of your folders, file patterns and automatic backup settings, with
+  automatic daily, weekly or monthly backups to a folder you choose.
 - **Private:** no internet access, no accounts, no tracking. Your audio never leaves the phone.
 
 Android 10 or later.
 
 <p align="center">
-  <img src="metadata/en-US/images/phoneScreenshots/1_home_light.png" width="12%" alt="The list of recordings, grouped by day">
-  <img src="metadata/en-US/images/phoneScreenshots/2_select_share_delete.png" width="12%" alt="Three recordings selected, with their total size, Share and Delete">
-  <img src="metadata/en-US/images/phoneScreenshots/3_filter_by_date.png" width="12%" alt="Recordings filtered by a date range">
-  <img src="metadata/en-US/images/phoneScreenshots/4_folders.png" width="12%" alt="The folders shown">
-  <img src="metadata/en-US/images/phoneScreenshots/5_file_pattern.png" width="12%" alt="Editing a file pattern">
-  <img src="metadata/en-US/images/phoneScreenshots/6_file_pattern_preview.png" width="12%" alt="A file pattern with its preview">
-  <img src="metadata/en-US/images/phoneScreenshots/7_backup.png" width="12%" alt="Backup and restore">
-  <img src="metadata/en-US/images/phoneScreenshots/8_home_dark.png" width="12%" alt="The list in dark mode">
+  <img src="metadata/en-US/images/phoneScreenshots/1_home_light.png" width="18%" alt="The list of recordings, grouped by day">
+  <img src="metadata/en-US/images/phoneScreenshots/2_select_share_delete.png" width="18%" alt="Three recordings selected, with their total size, Share and Delete">
+  <img src="metadata/en-US/images/phoneScreenshots/3_filter_by_date.png" width="18%" alt="Recordings filtered by a date range">
+  <img src="metadata/en-US/images/phoneScreenshots/4_folders.png" width="18%" alt="The folders shown">
+  <img src="metadata/en-US/images/phoneScreenshots/5_file_pattern.png" width="18%" alt="Editing a file pattern">
+  <br />
+  <img src="metadata/en-US/images/phoneScreenshots/6_date_formats.png" width="18%" alt="Date formats, each with an example">
+  <img src="metadata/en-US/images/phoneScreenshots/7_file_pattern_preview.png" width="18%" alt="A file pattern with its preview">
+  <img src="metadata/en-US/images/phoneScreenshots/8_backup.png" width="18%" alt="Backup and restore">
+  <img src="metadata/en-US/images/phoneScreenshots/9_home_dark.png" width="18%" alt="The list in dark mode">
 </p>
 <!-- Keep this list the same as metadata/en-US/images/phoneScreenshots, which F-Droid shows. -->
 
