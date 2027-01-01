@@ -62,6 +62,10 @@ import io.github.eternalbuilds.audiorecords.R
 import io.github.eternalbuilds.audiorecords.data.FilePattern
 import io.github.eternalbuilds.audiorecords.data.AudioFile
 import io.github.eternalbuilds.audiorecords.data.FileTime
+import io.github.eternalbuilds.kit.ui.FormatChip
+import io.github.eternalbuilds.kit.ui.InsertChip
+import io.github.eternalbuilds.kit.ui.InsertChipRow
+import io.github.eternalbuilds.kit.ui.insertAtCursor
 import io.github.eternalbuilds.kit.ui.ConfirmDialog
 import io.github.eternalbuilds.kit.ui.BottomActions
 import java.time.LocalDateTime
@@ -99,13 +103,6 @@ private val VARIABLE_NAMES = listOf("name", "number", "place", "note", "extra")
 
 private val DATE_FORMATS = listOf("yyyyMMdd", "yyMMdd", "yyyy-MM-dd", "dd-MM-yyyy", "dd.MM.yyyy")
 private val TIME_FORMATS = listOf("HHmmss", "HHmm", "HH-mm-ss", "HH.mm.ss", "hh-mm a")
-
-/** Inserts [text] at the cursor of [value], replacing any selection. */
-private fun TextFieldValue.insert(text: String): TextFieldValue {
-  val start = selection.min
-  val out = this.text.substring(0, start) + text + this.text.substring(selection.max)
-  return TextFieldValue(out, TextRange(start + text.length))
-}
 
 /** Adds or edits one pattern of a folder: which file names it picks, and the title to show. */
 @Composable
@@ -174,21 +171,21 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
             isError = patternError != null,
         )
         patternError?.let { ErrorText(stringResource(errorText(it))) }
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Token(Icons.Outlined.DataObject, stringResource(R.string.insert_variable)) {
+        InsertChipRow {
+          InsertChip(Icons.Outlined.DataObject, stringResource(R.string.insert_variable)) {
             val used = compiled?.variables.orEmpty()
             val name = (VARIABLE_NAMES.asSequence() + generateSequence(2) { it + 1 }.map { "extra$it" })
                 .first { n -> used.none { it.equals(n, true) } }
-            pattern = pattern.insert("{$name}")
+            pattern = pattern.insertAtCursor("{$name}")
           }
-          Token(Icons.Outlined.MoreHoriz, stringResource(R.string.insert_any)) { pattern = pattern.insert("{*}") }
+          InsertChip(Icons.Outlined.MoreHoriz, stringResource(R.string.insert_any)) { pattern = pattern.insertAtCursor("{*}") }
           // Brackets with the cursor between them, ready for the text that may be missing.
-          Token(Icons.Outlined.DataArray, stringResource(R.string.insert_optional)) {
-            val v = pattern.insert("[]")
+          InsertChip(Icons.Outlined.DataArray, stringResource(R.string.insert_optional)) {
+            val v = pattern.insertAtCursor("[]")
             pattern = v.copy(selection = TextRange(v.selection.start - 1))
           }
-          FormatToken(Icons.Outlined.CalendarToday, stringResource(R.string.insert_date), DATE_FORMATS) { pattern = pattern.insert("{date:$it}") }
-          FormatToken(Icons.Outlined.Schedule, stringResource(R.string.insert_time), TIME_FORMATS) { pattern = pattern.insert("{time:$it}") }
+          FormatChip(Icons.Outlined.CalendarToday, stringResource(R.string.insert_date), DATE_FORMATS) { pattern = pattern.insertAtCursor("{date:$it}") }
+          FormatChip(Icons.Outlined.Schedule, stringResource(R.string.insert_time), TIME_FORMATS) { pattern = pattern.insertAtCursor("{time:$it}") }
         }
       }
     }
@@ -208,8 +205,8 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
         titleError?.let { ErrorText(stringResource(errorText(it))) }
         val variables = compiled?.variables.orEmpty()
         if (variables.isNotEmpty()) {
-          FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (v in variables) Token(Icons.Outlined.DataObject, v) { title = title.insert("{$v}") }
+          InsertChipRow {
+            for (v in variables) InsertChip(Icons.Outlined.DataObject, v) { title = title.insertAtCursor("{$v}") }
           }
         }
       }
@@ -403,24 +400,3 @@ private fun errorText(e: PatternError) =
       PatternError.TITLE_UNKNOWN -> R.string.err_title_unknown
     }
 
-@Composable
-private fun Token(icon: ImageVector, label: String, onClick: () -> Unit) {
-  AssistChip(onClick = onClick, label = { Text(label) }, leadingIcon = { Icon(icon, null, Modifier.size(AssistChipDefaults.IconSize)) })
-}
-
-/** A chip that opens a menu of date or time formats. */
-@Composable
-private fun FormatToken(icon: ImageVector, label: String, formats: List<String>, onPick: (String) -> Unit) {
-  var open by remember { mutableStateOf(false) }
-  Box {
-    Token(icon, label) { open = true }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-      for (f in formats) {
-        DropdownMenuItem(text = { Text(f, fontFamily = FontFamily.Monospace) }, onClick = {
-          open = false
-          onPick(f)
-        })
-      }
-    }
-  }
-}
