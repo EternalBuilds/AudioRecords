@@ -88,6 +88,7 @@ fun SettingsScreen(onOpenFolders: () -> Unit, onOpenBackup: () -> Unit, onOpenLi
           colors = transparentListItem(),
           leadingContent = { Icon(Icons.Outlined.Folder, null) },
           headlineContent = { Text(stringResource(R.string.folders_title)) },
+          supportingContent = { Text(stringResource(R.string.folders_summary)) },
           trailingContent = { Chevron() },
       )
     }
@@ -98,6 +99,7 @@ fun SettingsScreen(onOpenFolders: () -> Unit, onOpenBackup: () -> Unit, onOpenLi
           colors = transparentListItem(),
           leadingContent = { Icon(Icons.Outlined.Backup, null) },
           headlineContent = { Text(stringResource(R.string.backup_title)) },
+          supportingContent = { Text(stringResource(R.string.backup_summary)) },
           trailingContent = { Chevron() },
       )
     }
@@ -207,6 +209,7 @@ fun FoldersScreen(setup: Boolean, onOpenFolder: (String) -> Unit, onBack: () -> 
             colors = transparentListItem(),
             leadingContent = { Icon(Icons.Outlined.FileDownload, null) },
             headlineContent = { Text(stringResource(R.string.import_file)) },
+            supportingContent = { Text(stringResource(R.string.import_summary)) },
         )
       }
     }

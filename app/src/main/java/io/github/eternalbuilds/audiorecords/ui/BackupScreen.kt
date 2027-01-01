@@ -105,12 +105,12 @@ fun BackupScreen(onOpenSetup: () -> Unit, onBack: () -> Unit) {
   SettingsPage(stringResource(R.string.backup_title), onBack, snackbar) {
     SectionHeader(stringResource(R.string.export))
     SectionCard {
-      Row(Icons.Outlined.FileUpload, stringResource(R.string.export_file)) { saveFile.launch(backupFileName()) }
+      Row(Icons.Outlined.FileUpload, stringResource(R.string.export_file), stringResource(R.string.export_summary)) { saveFile.launch(backupFileName()) }
     }
 
     SectionHeader(stringResource(R.string.import_))
     SectionCard {
-      Row(Icons.Outlined.FileDownload, stringResource(R.string.import_file)) {
+      Row(Icons.Outlined.FileDownload, stringResource(R.string.import_file), stringResource(R.string.import_summary)) {
         openFile.launch(arrayOf("application/json", "application/octet-stream"))
       }
     }

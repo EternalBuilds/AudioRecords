@@ -129,6 +129,21 @@ class NamePatternTest {
   }
 
   @Test
+  fun `month and day names, and AM or PM, in any case`() {
+    fun date(format: String, name: String) =
+        (compilePattern("{n}_{date:$format}") as PatternCheck.Ok).compiled.match("x_$name")?.date
+    val d = LocalDate.of(2026, 12, 31)
+    assertEquals(d, date("dd MMM yyyy", "31 Dec 2026"))
+    assertEquals(d, date("dd-MMM-yyyy", "31-dec-2026"))
+    assertEquals(d, date("dd MMMM yyyy", "31 December 2026"))
+    assertEquals(d, date("EEE dd MMM yyyy", "Thu 31 DEC 2026"))
+    // A day name that doesn't fit the date is no match, rather than a wrong date.
+    assertEquals(null, date("EEE dd MMM yyyy", "Mon 31 Dec 2026"))
+    val t = (compilePattern("{n}_{time:hh-mm a}") as PatternCheck.Ok).compiled.match("x_02-30 pm")?.time
+    assertEquals(LocalTime.of(14, 30), t)
+  }
+
+  @Test
   fun `the name's date and time can be ignored`() {
     val p = call.copy(useNameTime = false, fileTime = FileTime.MODIFIED)
     val a = describe(file("Call Recording Mom_261230_201500"), FolderSource(path = "Recordings/Call/", patterns = listOf(p)), utc)!!

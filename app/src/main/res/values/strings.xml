@@ -66,6 +66,7 @@
 
     <!-- Folders -->
     <string name="folders_title">Folders</string>
+    <string name="folders_summary">Folders and file name patterns</string>
     <string name="setup_title">Choose your audio</string>
     <string name="setup_text">Add the folders your audio is in, and for each one the file patterns to show. Only audio that fits is listed.</string>
     <string name="folders">Folders</string>
@@ -165,6 +166,9 @@
 
     <!-- Backup -->
     <string name="backup_title">Backup &amp; restore</string>
+    <string name="backup_summary">Export, import, automatic backup</string>
+    <string name="export_summary">Save folders and patterns to a file</string>
+    <string name="import_summary">Restore from a backup file</string>
     <!-- Same wording as SMS2Email+ -->
     <string name="export">Export</string>
     <string name="export_file">Export now</string>

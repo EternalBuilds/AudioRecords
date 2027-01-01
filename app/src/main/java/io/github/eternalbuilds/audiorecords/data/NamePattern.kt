@@ -3,6 +3,7 @@ package io.github.eternalbuilds.audiorecords.data
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.time.format.DateTimeParseException
 import java.util.Locale
 import kotlinx.serialization.Serializable
@@ -23,7 +24,8 @@ enum class FileTime {
  * - `{name}` is any text, kept in a variable the user names.
  * - `{*}` is any text, maybe none, that isn't kept.
  * - `{date:FORMAT}` and `{time:FORMAT}` are an optional date and time, written with Java's
- *   [DateTimeFormatter] letters (`yyyy`, `yy`, `MM`, `dd`, `HH`, `hh`, `mm`, `ss`, `a`).
+ *   [DateTimeFormatter] letters (`yyyy`, `yy`, `MM`, `MMM`, `MMMM`, `dd`, `EEE`, `EEEE`, `HH`,
+ *   `hh`, `mm`, `ss`, `a`). Month and day names are English, in any case.
  * - `[text]` is text that may be missing, and `[one|other]` either of them or neither, so
  *   `Call [recording ]{name}` fits both "Call recording Mom" and "Call Mom".
  * - A backslash makes `{ } [ ] |` plain text: `\[`.
@@ -114,7 +116,7 @@ class Compiled internal constructor(val parts: List<Part>, private val regex: Re
 // Braces escaped everywhere: Android's regex engine rejects a bare "}".
 private val PART = Regex("""\{([^\{\}]*)\}""")
 private val NAME = Regex("""[\p{L}_][\p{L}\p{N}_]*""")
-private val DATE_LETTERS = setOf('y', 'u', 'M', 'd')
+private val DATE_LETTERS = setOf('y', 'u', 'M', 'd', 'E')
 private val TIME_LETTERS = setOf('H', 'h', 'm', 's', 'a')
 
 /** Characters a backslash makes plain text. */
@@ -266,6 +268,7 @@ private fun forgiving(format: String, date: Boolean): String =
                   'Y', 'U', 'u' -> 'y'
                   'm' -> 'M'
                   'D' -> 'd'
+                  'e' -> 'E'
                   else -> c
                 }
               } else {
@@ -308,7 +311,9 @@ private fun formatRegex(format: String, letters: Set<Char>): String {
     val run = j - i
     out.append(
         when {
-          c == 'a' -> "(?:AM|PM|am|pm)"
+          c == 'a' -> "(?:[AaPp][Mm])"
+          // MMM is a month's short name (Jan), MMMM its full name; EEE and EEEE the same for the day.
+          (c == 'M' && run >= 3) || c == 'E' -> if (run >= 4) "[A-Za-z]{3,9}" else "[A-Za-z]{3}"
           // One letter means "one or two digits" in DateTimeFormatter.
           c in letters -> if (run == 1) "\\d{1,2}" else "\\d{$run}"
           else -> Regex.escape(format.substring(i, j))
@@ -318,12 +323,13 @@ private fun formatRegex(format: String, letters: Set<Char>): String {
   return out.toString()
 }
 
-private fun formatter(format: String): DateTimeFormatter = DateTimeFormatter.ofPattern(format, Locale.ENGLISH)
+/** Month and day names and AM/PM in English, in any case. */
+private fun formatter(format: String): DateTimeFormatter =
+    DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(format).toFormatter(Locale.ENGLISH)
 
 private inline fun <T> parse(s: String, format: String, f: (String, DateTimeFormatter) -> T): T? =
     try {
-      // AM/PM in English; upper-cased because the formatter wants "PM".
-      f(if ('a' in format) s.uppercase(Locale.ROOT) else s, formatter(format))
+      f(s, formatter(format))
     } catch (_: DateTimeParseException) {
       null
     }

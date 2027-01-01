@@ -101,8 +101,19 @@ private class Preview(
 /** Names offered for new variables, in order; the user can rename them. */
 private val VARIABLE_NAMES = listOf("name", "number", "place", "note", "extra")
 
-private val DATE_FORMATS = listOf("yyyyMMdd", "yyMMdd", "yyyy-MM-dd", "dd-MM-yyyy", "dd.MM.yyyy")
-private val TIME_FORMATS = listOf("HHmmss", "HHmm", "HH-mm-ss", "HH.mm.ss", "hh-mm a")
+// Formats a file name can hold: no "/" or ":", which Android doesn't allow in file names.
+private val DATE_FORMATS =
+    listOf(
+        "yyyyMMdd", "yyMMdd", "ddMMyyyy", "yyyy-MM-dd", "yy-MM-dd", "dd-MM-yyyy", "dd-MM-yy", "MM-dd-yyyy",
+        "dd.MM.yyyy", "yyyy_MM_dd", "dd MMM yyyy", "d MMM yyyy", "dd-MMM-yyyy", "MMM d yyyy", "dd MMMM yyyy",
+        "EEE dd MMM yyyy")
+private val TIME_FORMATS =
+    listOf("HHmmss", "HHmm", "HH-mm-ss", "HH-mm", "HH.mm.ss", "HH.mm", "HH_mm_ss", "hhmmssa", "hh-mm-ss a", "hh-mm a", "h.mm a")
+
+/** How [format] writes the time now, shown under it in the chip's menu. */
+private fun formatExample(format: String): String =
+    runCatching { java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern(format, java.util.Locale.ENGLISH)) }
+        .getOrDefault(format)
 
 /** Adds or edits one pattern of a folder: which file names it picks, and the title to show. */
 @Composable
@@ -184,8 +195,8 @@ fun PatternScreen(folderKey: String, index: Int?, onClose: () -> Unit) {
             val v = pattern.insertAtCursor("[]")
             pattern = v.copy(selection = TextRange(v.selection.start - 1))
           }
-          FormatChip(Icons.Outlined.CalendarToday, stringResource(R.string.insert_date), DATE_FORMATS) { pattern = pattern.insertAtCursor("{date:$it}") }
-          FormatChip(Icons.Outlined.Schedule, stringResource(R.string.insert_time), TIME_FORMATS) { pattern = pattern.insertAtCursor("{time:$it}") }
+          FormatChip(Icons.Outlined.CalendarToday, stringResource(R.string.insert_date), DATE_FORMATS, ::formatExample) { pattern = pattern.insertAtCursor("{date:$it}") }
+          FormatChip(Icons.Outlined.Schedule, stringResource(R.string.insert_time), TIME_FORMATS, ::formatExample) { pattern = pattern.insertAtCursor("{time:$it}") }
         }
       }
     }
